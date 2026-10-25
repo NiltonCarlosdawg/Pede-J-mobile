@@ -103,6 +103,22 @@ type DeliveryHistoryParams = {
   limit?: number;
 };
 
+type SearchResponse = {
+  restaurants: Restaurant[];
+  products: {
+    id: string;
+    restaurantId: string;
+    name: string;
+    description?: string;
+    price: number | string;
+    image?: string;
+    category: string;
+    isAvailable: boolean;
+    isFeatured: boolean;
+    restaurant?: { id: string; name: string; image?: string; rating: number };
+  }[];
+};
+
 /** Erro normalizado produzido pelo baseQuery (formato consumido pelas telas). */
 type NormalizedQueryError = {
   status: number | 'TIMEOUT_ERROR' | 'FETCH_ERROR' | 'CUSTOM_ERROR';
@@ -255,6 +271,11 @@ export const apiSlice = createApi({
     }),
     getRestaurantCategories: builder.query<string[], string>({
       query: (restaurantId) => `/restaurants/${restaurantId}/categories`,
+    }),
+
+    // ------------------------------------------------------------- Pesquisa
+    searchAll: builder.query<SearchResponse, { q: string; limit?: number }>({
+      query: ({ q, limit = 20 }) => ({ url: '/search', params: { q, limit } }),
     }),
 
     // ---------------------------------------------------------------- Orders
@@ -634,6 +655,7 @@ export const {
   useLazyGetMyRestaurantQuery,
   useGetRestaurantProductsQuery,
   useGetRestaurantCategoriesQuery,
+  useSearchAllQuery,
   useGetOrdersQuery,
   useGetOrderByIdQuery,
   useCreateOrderMutation,

@@ -74,15 +74,15 @@ export function ProductCard({
         price: {
           fontSize: 18,
           fontWeight: '700',
-          color: colors.secondary[500],
+          color: colors.onSurface,
         },
         addButtonSmall: {
           position: 'absolute',
           bottom: -8,
           right: -8,
-          width: 36,
-          height: 36,
-          borderRadius: 18,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           backgroundColor: colors.primary[500],
           alignItems: 'center',
           justifyContent: 'center',
@@ -145,7 +145,7 @@ export function ProductCard({
         featuredPrice: {
           fontSize: 20,
           fontWeight: '700',
-          color: colors.secondary[500],
+          color: colors.onSurface,
         },
         addButton: {
           flexDirection: 'row',
@@ -164,6 +164,11 @@ export function ProductCard({
         disabled: {
           opacity: 0.6,
         },
+        imagePlaceholder: {
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.surfaceContainer,
+        },
         soldOut: {
           fontSize: 14,
           color: colors.neutral[500],
@@ -176,15 +181,16 @@ export function ProductCard({
     return (
       <TouchableOpacity
         style={[styles.featuredCard, !isAvailable && styles.disabled]}
-        onPress={onPress}
+        onPress={isAvailable ? onPress : undefined}
+        disabled={!isAvailable}
+        accessibilityLabel={`${title}${isAvailable ? '' : ' — esgotado'}`}
       >
-        <View style={styles.featuredImageContainer}>
-          <Image
-            source={{
-              uri: image || 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400',
-            }}
-            style={styles.featuredImage}
-          />
+        <View style={[styles.featuredImageContainer, styles.imagePlaceholder]}>
+          {image ? (
+            <Image source={{ uri: image }} style={styles.featuredImage} />
+          ) : (
+            <MaterialCommunityIcons name="food-outline" size={40} color={colors.neutral[400]} />
+          )}
           {badge && (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{badge}</Text>
@@ -199,7 +205,12 @@ export function ProductCard({
           <View style={styles.priceRow}>
             <Text style={styles.featuredPrice}>{price}</Text>
             {isAvailable ? (
-              <TouchableOpacity style={styles.addButton} onPress={onAdd}>
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={onAdd}
+                accessibilityRole="button"
+                accessibilityLabel={`Adicionar ${title} ao carrinho`}
+              >
                 <MaterialCommunityIcons name="plus" size={20} color={colors.white} />
                 <Text style={styles.addButtonText}>Adicionar</Text>
               </TouchableOpacity>
@@ -213,25 +224,38 @@ export function ProductCard({
   }
 
   return (
-    <TouchableOpacity style={[styles.card, !isAvailable && styles.disabled]} onPress={onPress}>
+    <TouchableOpacity
+      style={[styles.card, !isAvailable && styles.disabled]}
+      onPress={isAvailable ? onPress : undefined}
+      disabled={!isAvailable}
+      accessibilityLabel={`${title}, ${price}${isAvailable ? '' : ' — esgotado'}`}
+    >
       <View style={styles.content}>
         <View style={styles.textContainer}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.description} numberOfLines={2}>
             {description}
           </Text>
-          <Text style={styles.price}>{price}</Text>
+          {isAvailable ? (
+            <Text style={styles.price}>{price}</Text>
+          ) : (
+            <Text style={styles.soldOut}>Esgotado</Text>
+          )}
         </View>
-        <View style={styles.imageContainer}>
-          <Image
-            source={{
-              uri: image || 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=200',
-            }}
-            style={styles.image}
-          />
+        <View style={[styles.imageContainer, styles.imagePlaceholder]}>
+          {image ? (
+            <Image source={{ uri: image }} style={styles.image} />
+          ) : (
+            <MaterialCommunityIcons name="food-outline" size={32} color={colors.neutral[400]} />
+          )}
           {isAvailable && (
-            <TouchableOpacity style={styles.addButtonSmall} onPress={onAdd}>
-              <MaterialCommunityIcons name="plus" size={18} color={colors.white} />
+            <TouchableOpacity
+              style={styles.addButtonSmall}
+              onPress={onAdd}
+              accessibilityRole="button"
+              accessibilityLabel={`Adicionar ${title} ao carrinho`}
+            >
+              <MaterialCommunityIcons name="plus" size={20} color={colors.white} />
             </TouchableOpacity>
           )}
         </View>

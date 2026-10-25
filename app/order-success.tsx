@@ -4,13 +4,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { Button } from '../../src/components/ui/Button';
-import { formatPrice, spacing } from '../../src/theme';
-import { shadowStyle } from '../../src/utils/shadow';
-import { useTheme } from '../../src/hooks/useTheme';
-import { useAppSelector } from '../../src/store';
-import { selectOrders } from '../../src/store/ordersSlice';
-import { playNewOrder } from '../../src/utils/sounds';
+import { Button } from '../src/components/ui/Button';
+import { useGetOrderByIdQuery } from '../src/hooks/useApi';
+import { formatPrice, spacing } from '../src/theme';
+import { shadowStyle } from '../src/utils/shadow';
+import { useTheme } from '../src/hooks/useTheme';
+import { useAppSelector } from '../src/store';
+import { selectOrders } from '../src/store/ordersSlice';
+import { playNewOrder } from '../src/utils/sounds';
+import type { Order as RemoteOrder } from '../src/types';
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: 'Aguarda o restaurante',
+  confirmed: 'Confirmado',
+  preparing: 'Em preparo',
+  ready: 'Pronto para sair',
+  delivering: 'Em entrega',
+  delivered: 'Entregue',
+  cancelled: 'Cancelado',
+};
 
 export default function OrderSuccessScreen() {
   const router = useRouter();
@@ -26,9 +38,18 @@ export default function OrderSuccessScreen() {
   const [buttonTranslate] = useState(() => new Animated.Value(50));
   const orders = useAppSelector(selectOrders);
   const readParam = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
-  const orderId = readParam(params.orderId) ?? 'Pedido';
+  const realOrderId = readParam(params.orderId);
   const orderTotal = Number(readParam(params.total));
-  const order = orders.find((o) => o.id === orderId);
+  const order = orders.find((o) => o.id === realOrderId);
+
+  // Detalhe real do pedido (o ecrã era "30-45 minutos/Preparando" fixo quando
+  // aberto sem snapshot local — inventado). Só mostramos o que a API confirma.
+  const { data: serverDetail } = useGetOrderByIdQuery(realOrderId ?? '', {
+    skip: !realOrderId,
+  });
+  const serverOrder =
+    (serverDetail as unknown as { order?: RemoteOrder } | undefined)?.order ?? null;
+  const eta = serverOrder?.restaurant?.deliveryTime;
 
   const styles = useMemo(
     () =>
@@ -213,57 +234,73 @@ export default function OrderSuccessScreen() {
           </Text>
         </Animated.View>
 
-        {/* Order Info Card */}
-        <Animated.View style={[styles.orderCard, { opacity: textOpacity }]}>
-          <View style={styles.orderInfoRow}>
-            <MaterialCommunityIcons name="clock-outline" size={20} color={colors.primary[500]} />
-            <View style={styles.orderInfoContent}>
-              <Text style={styles.orderInfoLabel}>Tempo estimado</Text>
-              <Text style={styles.orderInfoValue}>30-45 minutos</Text>
-            </View>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.orderInfoRow}>
-            <MaterialCommunityIcons
-              name="truck-delivery-outline"
-              size={20}
-              color={colors.primary[500]}
-            />
-            <View style={styles.orderInfoContent}>
-              <Text style={styles.orderInfoLabel}>Status</Text>
-              <Text style={styles.orderInfoValue}>Preparando seu pedido</Text>
-            </View>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.orderInfoRow}>
-            <MaterialCommunityIcons
-              name="receipt-text-outline"
-              size={20}
-              color={colors.primary[500]}
-            />
-            <View style={styles.orderInfoContent}>
-              <Text style={styles.orderInfoLabel}>Pedido</Text>
-              <Text style={styles.orderInfoValue}>
-                {orderId}
-                {Number.isFinite(orderTotal) && orderTotal > 0
-                  ? ` • ${formatPrice(orderTotal)}`
-                  : ''}
-              </Text>
-            </View>
-          </View>
-          {order?.driver && (
-            <>
-              <View style={styles.divider} />
+        {/* Order Info Card — só com dados reais */}
+        {Boolean(serverOrder || order || (Number.isFinite(orderTotal) && orderTotal > 0)) && (
+          <Animated.View style={[styles.orderCard, { opacity: textOpacity }]}>
+            {Boolean(eta) && (
+              <>
+                <View style={styles.orderInfoRow}>
+                  <MaterialCommunityIcons name="clock-outline" size={20} color={colors.primary[500]} />
+                  <View style={styles.orderInfoContent}>
+                    <Text style={styles.orderInfoLabel}>Tempo estimado</Text>
+                    <Text style={styles.orderInfoValue}>{eta}</Text>
+                  </View>
+                </View>
+                <View style={styles.divider} />
+              </>
+            )}
+            {serverOrder && (
+              <>
+                <View style={styles.orderInfoRow}>
+                  <MaterialCommunityIcons
+                    name="truck-delivery-outline"
+                    size={20}
+                    color={colors.primary[500]}
+                  />
+                  <View style={styles.orderInfoContent}>
+                    <Text style={styles.orderInfoLabel}>Status</Text>
+                    <Text style={styles.orderInfoValue}>
+                      {STATUS_LABEL[serverOrder.status] ?? serverOrder.status}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.divider} />
+              </>
+            )}
+            {(realOrderId || order) && (
               <View style={styles.orderInfoRow}>
-                <MaterialCommunityIcons name="account" size={20} color={colors.primary[500]} />
+                <MaterialCommunityIcons
+                  name="receipt-text-outline"
+                  size={20}
+                  color={colors.primary[500]}
+                />
                 <View style={styles.orderInfoContent}>
-                  <Text style={styles.orderInfoLabel}>Entregador</Text>
-                  <Text style={styles.orderInfoValue}>{order.driver.name}</Text>
+                  <Text style={styles.orderInfoLabel}>Pedido</Text>
+                  <Text style={styles.orderInfoValue}>
+                    {`#${(realOrderId ?? order?.id ?? '').slice(-4)}`}
+                    {Number.isFinite(orderTotal) && orderTotal > 0
+                      ? ` • ${formatPrice(orderTotal)}`
+                      : serverOrder
+                        ? ` • ${formatPrice(serverOrder.total)}`
+                        : ''}
+                  </Text>
                 </View>
               </View>
-            </>
-          )}
-        </Animated.View>
+            )}
+            {order?.driver && (
+              <>
+                <View style={styles.divider} />
+                <View style={styles.orderInfoRow}>
+                  <MaterialCommunityIcons name="account" size={20} color={colors.primary[500]} />
+                  <View style={styles.orderInfoContent}>
+                    <Text style={styles.orderInfoLabel}>Entregador</Text>
+                    <Text style={styles.orderInfoValue}>{order.driver.name}</Text>
+                  </View>
+                </View>
+              </>
+            )}
+          </Animated.View>
+        )}
       </View>
 
       {/* Buttons */}

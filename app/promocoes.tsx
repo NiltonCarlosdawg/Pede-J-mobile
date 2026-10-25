@@ -20,12 +20,14 @@ import {
   type Promotion,
 } from '../src/store/promotionsSlice';
 import { useGetPromotionsQuery } from '../src/hooks/useApi';
-import { spacing } from '../src/theme';
+import { spacing, formatPrice } from '../src/theme';
 import { useTheme } from '../src/hooks/useTheme';
 import type { PromotionSummary } from '../src/types';
 
 function mapApiPromotion(promo: PromotionSummary): Promotion {
-  const endsAt = promo.endsAt ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  // Sem endsAt não inventamos data: o registo fica "sem prazo" e o ecrã
+  // omite a linha "Válido até".
+  const endsAt = promo.endsAt ?? '';
   const percent = promo.discountPercent ?? null;
   return {
     id: promo.id,
@@ -163,7 +165,7 @@ export default function PromotionsScreen() {
 
   function formatExpiry(dateString: string) {
     const date = new Date(dateString);
-    return date.toLocaleDateString('pt-BR', {
+    return date.toLocaleDateString('pt-PT', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -200,7 +202,9 @@ export default function PromotionsScreen() {
                 <Text style={styles.promoTitle}>{promo.title}</Text>
                 <Text style={styles.promoDescription}>{promo.description}</Text>
                 <Text style={styles.promoDiscount}>{promo.discount}</Text>
-                <Text style={styles.promoExpiry}>Válido até {formatExpiry(promo.expiresAt)}</Text>
+                {promo.expiresAt ? (
+                  <Text style={styles.promoExpiry}>Válido até {formatExpiry(promo.expiresAt)}</Text>
+                ) : null}
               </TouchableOpacity>
             ))}
           </>
@@ -208,7 +212,7 @@ export default function PromotionsScreen() {
 
         {coupons.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Cupons disponíveis</Text>
+            <Text style={styles.sectionTitle}>Cupões disponíveis</Text>
             {coupons.map((coupon) => (
               <View key={coupon.id} style={styles.couponCard}>
                 <MaterialCommunityIcons
@@ -219,11 +223,11 @@ export default function PromotionsScreen() {
                 <View style={styles.couponContent}>
                   <Text style={styles.couponCode}>{coupon.code}</Text>
                   <Text style={styles.couponDescription}>{coupon.description}</Text>
-                  {coupon.minOrderValue && (
+                  {coupon.minOrderValue ? (
                     <Text style={styles.couponDescription}>
-                      Pedido mínimo: Kz {coupon.minOrderValue}
+                      Pedido mínimo: {formatPrice(coupon.minOrderValue)}
                     </Text>
-                  )}
+                  ) : null}
                 </View>
               </View>
             ))}
@@ -233,7 +237,7 @@ export default function PromotionsScreen() {
         {!loading && promotions.length === 0 && coupons.length === 0 && (
           <View style={styles.emptyContainer}>
             <MaterialCommunityIcons name="tag-off" size={48} color={colors.neutral[300]} />
-            <Text style={styles.emptyText}>Nenhuma promoção ativa no momento</Text>
+            <Text style={styles.emptyText}>Nenhuma promoção ativa de momento</Text>
           </View>
         )}
       </ScrollView>

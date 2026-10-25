@@ -1,25 +1,30 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ConfirmDialog } from '../src/components/ui/ConfirmDialog';
 import { Button } from '../src/components/ui/Button';
 import { useTheme } from '../src/hooks/useTheme';
-import { useAppDispatch } from '../src/store';
+import { useAppDispatch, useAppSelector } from '../src/store';
 import { addItem, clearCart } from '../src/store/cartSlice';
+import { selectCartRestaurantId, selectCartItems } from '../src/store/cartSelectors';
 import { formatPrice, spacing, typography } from '../src/theme';
 
 export default function ProductModal() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { colors } = useTheme();
+  const cartRestaurantId = useAppSelector(selectCartRestaurantId);
+  const cartItems = useAppSelector(selectCartItems);
 
   const params = useLocalSearchParams<{
     id: string;
     name: string;
     price: string;
     image: string;
+    restaurantId?: string;
     restaurant: string;
     rating: string;
     description: string;
@@ -30,17 +35,17 @@ export default function ProductModal() {
     name: params.name,
     price: Number(params.price),
     image: params.image,
+    restaurantId: params.restaurantId || undefined,
     restaurant: params.restaurant,
     rating: Number(params.rating),
     description: params.description,
   };
 
-  const ingredients = useMemo(() => {
-    return product.description
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }, [product.description]);
+  /** Carrinho de outro restaurante exige confirmação (LAYOUT_SISTEMA §3). */
+  const needsSwapConfirm = Boolean(
+    cartItems.length > 0 && product.restaurantId && cartRestaurantId && cartRestaurantId !== product.restaurantId,
+  );
+  const [swapAsk, setSwapAsk] = useState<null | 'pede-ja' | 'add'>(null);
 
   const styles = useMemo(
     () =>
@@ -66,9 +71,9 @@ export default function ProductModal() {
           top: spacing.md,
           right: spacing.md,
           zIndex: 10,
-          width: 36,
-          height: 36,
-          borderRadius: 18,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           backgroundColor: 'rgba(0,0,0,0.5)',
           alignItems: 'center',
           justifyContent: 'center',
@@ -116,32 +121,6 @@ export default function ProductModal() {
         ingredientsSection: {
           paddingHorizontal: spacing.lg,
         },
-        ingredientsTitle: {
-          ...typography.labelLg,
-          color: colors.onSurface,
-          marginBottom: spacing.sm,
-          textTransform: 'uppercase',
-          letterSpacing: 0.5,
-        },
-        ingredientItem: {
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          gap: spacing.sm,
-          paddingVertical: spacing.xs,
-        },
-        ingredientBullet: {
-          width: 6,
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: colors.primary[500],
-          marginTop: 7,
-        },
-        ingredientText: {
-          ...typography.bodyMd,
-          color: colors.neutral[700],
-          flex: 1,
-          lineHeight: 22,
-        },
         fullDescription: {
           ...typography.bodyMd,
           color: colors.neutral[700],
@@ -178,29 +157,38 @@ export default function ProductModal() {
     [colors],
   );
 
-  function handlePedeJa() {
-    dispatch(clearCart());
+  function commitAdd(mode: 'pede-ja' | 'add') {
     dispatch(
       addItem({
         id: product.id,
         title: product.name,
         price: product.price,
         image: product.image,
+        restaurantId: product.restaurantId,
       }),
     );
-    router.replace('/checkout');
+    if (mode === 'pede-ja') router.replace('/checkout');
+    else router.back();
+  }
+
+  function handlePedeJa() {
+    if (needsSwapConfirm) {
+      setSwapAsk('pede-ja');
+      return;
+    }
+    if (cartItems.length > 0 && !product.restaurantId) {
+      // Sem id de restaurante (fluxo antigo) — limpar é o único caminho seguro.
+      dispatch(clearCart());
+    }
+    commitAdd('pede-ja');
   }
 
   function handleAddToCart() {
-    dispatch(
-      addItem({
-        id: product.id,
-        title: product.name,
-        price: product.price,
-        image: product.image,
-      }),
-    );
-    router.back();
+    if (needsSwapConfirm) {
+      setSwapAsk('add');
+      return;
+    }
+    commitAdd('add');
   }
 
   return (
@@ -208,8 +196,13 @@ export default function ProductModal() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.imageContainer}>
           <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" />
-          <TouchableOpacity style={styles.closeButton} onPress={() => router.back()}>
-            <MaterialCommunityIcons name="close" size={20} color="#fff" />
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Fechar"
+          >
+            <MaterialCommunityIcons name="close" size={22} color="#fff" />
           </TouchableOpacity>
         </View>
 
@@ -222,7 +215,7 @@ export default function ProductModal() {
           </View>
 
           <View style={styles.ratingRow}>
-            <MaterialCommunityIcons name="star" size={16} color="#fbac1d" />
+            <MaterialCommunityIcons name="star" size={16} color={colors.secondary[500]} />
             <Text style={styles.ratingText}>{product.rating.toFixed(1)}</Text>
           </View>
 
@@ -233,19 +226,10 @@ export default function ProductModal() {
 
         <View style={styles.ingredientsSection}>
           <View style={styles.chip}>
-            <Text style={styles.chipText}>COMPOSIÇÃO</Text>
+            <Text style={styles.chipText}>DESCRIÇÃO</Text>
           </View>
 
-          {ingredients.length > 1 ? (
-            ingredients.map((item, index) => (
-              <View key={index} style={styles.ingredientItem}>
-                <View style={styles.ingredientBullet} />
-                <Text style={styles.ingredientText}>{item}</Text>
-              </View>
-            ))
-          ) : (
-            <Text style={styles.fullDescription}>{product.description}</Text>
-          )}
+          <Text style={styles.fullDescription}>{product.description}</Text>
         </View>
 
         <View style={styles.actions}>
@@ -255,6 +239,23 @@ export default function ProductModal() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <ConfirmDialog
+        visible={swapAsk !== null}
+        title="Trocar de restaurante?"
+        icon="cart-outline"
+        iconColor={colors.primary[500]}
+        message={`O seu carrinho tem itens de outro restaurante. Começar “${product.name}” esvazia o carrinho actual.`}
+        confirmText="Esvaziar e adicionar"
+        cancelText="Manter carrinho"
+        onConfirm={() => {
+          const mode = swapAsk!;
+          setSwapAsk(null);
+          dispatch(clearCart());
+          commitAdd(mode);
+        }}
+        onCancel={() => setSwapAsk(null)}
+      />
     </SafeAreaView>
   );
 }

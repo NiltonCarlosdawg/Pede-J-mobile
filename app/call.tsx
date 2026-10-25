@@ -10,7 +10,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Room, RoomEvent, type RemoteParticipant } from 'livekit-client';
+
+// livekit-client do type-side: o import de valor no topo carrega o adapter WebRTC
+// (webrtc-adapter), que patch `navigator.mediaDevices` no web — Chrome moderno
+// quebra ("Cannot add property getLocalStreams"). Os valores passam a imports
+// dinâmicos no passo só-nativo mais abaixo.
+import type { Room, RemoteParticipant } from 'livekit-client';
 
 import { useTheme } from '../src/hooks/useTheme';
 import {
@@ -113,6 +118,9 @@ export default function CallScreen() {
 
       // 3. Ligar à sala LiveKit.
       try {
+        // Import dinâmico: no web nunca corre (saída no passo 2), no nativo
+        // carrega o adapter WebRTC depois de registerGlobals().
+        const { Room, RoomEvent } = await import('livekit-client');
         const next = new Room();
         roomRef.current = next;
 

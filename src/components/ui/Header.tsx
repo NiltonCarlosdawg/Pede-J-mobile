@@ -10,11 +10,7 @@ import { NotificationBell } from './NotificationBell';
 interface HeaderProps {
   showBack?: boolean;
   title?: string;
-  showLocation?: boolean;
-  address?: string;
-  showCartBadge?: boolean;
   cartItems?: number;
-  cartTotal?: string;
   showAvatar?: boolean;
   showLogo?: boolean;
   avatarUrl?: string;
@@ -26,17 +22,13 @@ interface HeaderProps {
 export function Header({
   showBack = false,
   title,
-  showLocation = true,
-  address = 'Rua das Flores, Luanda',
-  showCartBadge = false,
   cartItems = 0,
-  cartTotal = 'Kz 0',
-  showAvatar = true,
+  showAvatar = false,
   showLogo = false,
   avatarUrl,
   onBackPress,
-  showNotifications = true,
-  showCart = true,
+  showNotifications = false,
+  showCart = false,
 }: HeaderProps) {
   const router = useRouter() as any;
   const insets = useSafeAreaInsets();
@@ -61,22 +53,34 @@ export function Header({
           >
             <MaterialCommunityIcons name="arrow-left" size={24} color={colors.onSurface} />
           </TouchableOpacity>
-        ) : showLogo || showLocation ? (
+        ) : null}
+        {title ? (
+          <Text style={[styles.title, { color: colors.onSurface }]} numberOfLines={1}>
+            {title}
+          </Text>
+        ) : showLogo ? (
           <Image
             source={require('../../../assets/images/P.png')}
             style={styles.logoImage}
             resizeMode="contain"
           />
-        ) : (
-          title && <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text>
-        )}
+        ) : null}
       </View>
 
       <View style={styles.rightSection}>
         {showNotifications && <NotificationBell />}
 
         {showCart && (
-          <TouchableOpacity style={styles.cartIconButton} onPress={() => router.push('/carrinho')}>
+          <TouchableOpacity
+            style={styles.cartIconButton}
+            onPress={() => router.push('/carrinho')}
+            accessibilityRole="button"
+            accessibilityLabel={
+              cartItems > 0
+                ? `Carrinho, ${cartItems} ${cartItems === 1 ? 'item' : 'itens'}`
+                : 'Carrinho, vazio'
+            }
+          >
             <MaterialCommunityIcons name="cart" size={24} color={colors.primary[500]} />
             {cartItems > 0 && (
               <View style={[styles.cartDot, { backgroundColor: colors.primary[500] }]}>
@@ -87,7 +91,14 @@ export function Header({
         )}
 
         {showAvatar ? (
-          <TouchableOpacity style={styles.avatarButton} onPress={() => router.push('/perfil')}>
+          <TouchableOpacity
+            style={styles.avatarButton}
+            // Caminho explícito: três grupos têm `perfil` (tabs/delivery/restaurant);
+            // relativo '/perfil' podia resolver ao do entregador.
+            onPress={() => router.push('/(tabs)/perfil' as never)}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir o meu perfil"
+          >
             {avatarUrl ? (
               <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
             ) : (
@@ -119,21 +130,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  locationButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    maxWidth: 200,
-  },
-  address: {
-    fontSize: 14,
-    fontWeight: '600',
   },
   title: {
     fontSize: 20,
@@ -141,7 +142,10 @@ const styles = StyleSheet.create({
   },
   cartIconButton: {
     position: 'relative',
-    padding: spacing.xs,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cartDot: {
     position: 'absolute',

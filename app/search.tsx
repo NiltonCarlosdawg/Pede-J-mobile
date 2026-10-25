@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -13,40 +14,75 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Header } from '../src/components/ui/Header';
 import { SearchBar } from '../src/components/ui/SearchBar';
-import { spacing } from '../src/theme';
+import { useAppDispatch } from '../src/store';
+import { addItem } from '../src/store/cartSlice';
+import { formatPrice, spacing } from '../src/theme';
 import { useTheme } from '../src/hooks/useTheme';
-import { useGetRestaurantsQuery } from '../src/hooks/useApi';
-import { Restaurant } from '../src/types';
+import { useSearchAllQuery } from '../src/hooks/useApi';
 
 interface SearchResult {
   type: 'restaurant' | 'product';
   id: string;
   name: string;
-  image: string;
+  image?: string;
   subtitle: string;
   rating?: number;
   price?: number;
+  restaurantId?: string;
 }
+
+const ROW_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
+
+/** Termos que existem no catálogo — a lista popular nunca devia devolver vazio. */
+const POPULAR_TERMS = ['Pizza', 'Frango', 'Funge', 'Burger', 'Maracujá'];
 
 export default function SearchScreen() {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const { colors } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<SearchResult[]>([]);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [searchType, setSearchType] = useState<'all' | 'restaurants' | 'products'>('all');
-  const [searchStarted, setSearchStarted] = useState(false);
-  const [pendingSearch, setPendingSearch] = useState<{ query: string; type: string } | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const restaurantsCacheRef = useRef<Restaurant[]>([]);
-  const fetchingSeenRef = useRef(false);
 
-  const {
-    data: restaurantsData,
-    isFetching,
-    isError: searchFailed,
-    refetch,
-  } = useGetRestaurantsQuery({ limit: 50 }, { skip: !searchStarted });
+  // Pesquisa no endpoint dedicado (restaurantes + pratos; match por nome,
+  // culinária, categoria e descrição). Antes o ecrã carregava a lista de
+  // restaurantes e filtrava em memória — pratos nunca apareciam.
+  const { data, isFetching, isError, refetch } = useSearchAllQuery(
+    { q: debouncedQuery, limit: 20 },
+    { skip: debouncedQuery.trim().length === 0 },
+  );
+
+  // Debounce com cleanup — o timer não sobrevive ao unmount.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery), 400);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const results: SearchResult[] = useMemo(() => {
+    if (!data || !debouncedQuery.trim()) return [];
+    const rows: SearchResult[] = [
+      ...data.restaurants.map((restaurant) => ({
+        type: 'restaurant' as const,
+        id: restaurant.id,
+        name: restaurant.name,
+        image: restaurant.image,
+        subtitle: restaurant.cuisine,
+        rating: restaurant.rating,
+      })),
+      ...data.products.map((product) => ({
+        type: 'product' as const,
+        id: product.id,
+        name: product.name,
+        image: product.image,
+        subtitle: product.restaurant?.name ?? product.category,
+        price: Number(product.price),
+        restaurantId: product.restaurant?.id ?? product.restaurantId,
+      })),
+    ];
+    if (searchType === 'restaurants') return rows.filter((row) => row.type === 'restaurant');
+    if (searchType === 'products') return rows.filter((row) => row.type === 'product');
+    return rows;
+  }, [data, searchType, debouncedQuery]);
 
   const styles = useMemo(
     () =>
@@ -145,6 +181,27 @@ export default function SearchScreen() {
           flex: 1,
           justifyContent: 'center',
         },
+        productAddButton: {
+          width: 44,
+          height: 44,
+          borderRadius: 14,
+          borderWidth: 1,
+          borderColor: colors.primary[100],
+          backgroundColor: 'transparent',
+          justifyContent: 'center',
+          alignItems: 'center',
+        },
+        retryButton: {
+          marginTop: spacing.md,
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.sm,
+          borderRadius: 16,
+          backgroundColor: colors.primary[500],
+        },
+        retryButtonText: {
+          color: colors.white,
+          fontWeight: '700',
+        },
         resultName: {
           fontSize: 16,
           fontWeight: '700',
@@ -201,92 +258,13 @@ export default function SearchScreen() {
     [colors],
   );
 
-  const filterRestaurants = useCallback((query: string, type: string): SearchResult[] => {
-    const searchLower = query.toLowerCase();
-    const filtered: SearchResult[] = [];
-
-    if (type === 'all' || type === 'restaurants') {
-      const restaurantResults = restaurantsCacheRef.current
-        .filter(
-          (r) =>
-            r.name.toLowerCase().includes(searchLower) ||
-            r.cuisine.toLowerCase().includes(searchLower),
-        )
-        .map((r) => ({
-          type: 'restaurant' as const,
-          id: r.id,
-          name: r.name,
-          image: r.image,
-          subtitle: r.cuisine,
-          rating: r.rating,
-        }));
-
-      filtered.push(...restaurantResults);
-    }
-
-    return filtered;
-  }, []);
-
-  const handleSearch = useCallback(
-    (query: string) => {
-      setSearchQuery(query);
-
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
-
-      if (!query.trim()) {
-        setResults([]);
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-
-      debounceRef.current = setTimeout(() => {
-        fetchingSeenRef.current = false;
-        setPendingSearch({ query, type: searchType });
-        if (searchStarted) {
-          refetch();
-        } else {
-          setSearchStarted(true);
-        }
-      }, 400);
-    },
-    [searchType, searchStarted, refetch],
-  );
-
-  useEffect(() => {
-    if (!pendingSearch) return;
-
-    if (isFetching) {
-      fetchingSeenRef.current = true;
-      return;
-    }
-
-    // Wait until a fetch for this pending search has actually started and settled.
-    if (!fetchingSeenRef.current) return;
-    if (!searchFailed && !restaurantsData) return;
-
-    if (searchFailed) {
-      console.error('Search error:', searchFailed);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- processa o resultado da pesquisa quando o fetch termina
-      setResults([]);
-    } else if (restaurantsData) {
-      const rows = Array.isArray(restaurantsData) ? restaurantsData : restaurantsData.data;
-      restaurantsCacheRef.current = rows ?? [];
-      setResults(filterRestaurants(pendingSearch.query, pendingSearch.type));
-    }
-    setPendingSearch(null);
-    setLoading(false);
-  }, [pendingSearch, isFetching, searchFailed, restaurantsData, filterRestaurants]);
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+  };
 
   const handleClear = () => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
     setSearchQuery('');
-    setResults([]);
+    setDebouncedQuery('');
   };
 
   const renderSearchResult = ({ item }: { item: SearchResult }) => {
@@ -295,14 +273,20 @@ export default function SearchScreen() {
         <TouchableOpacity
           onPress={() => router.push({ pathname: '/restaurante', params: { id: item.id } })}
           style={styles.resultItem}
+          accessibilityRole="button"
+          accessibilityLabel={`Abrir restaurante ${item.name}`}
         >
-          <View style={styles.resultImage}>
-            <MaterialCommunityIcons name="store" size={40} color={colors.primary[500]} />
-          </View>
+          {item.image ? (
+            <Image source={{ uri: item.image }} style={styles.resultImage} resizeMode="cover" />
+          ) : (
+            <View style={styles.resultImage}>
+              <MaterialCommunityIcons name="store" size={30} color={colors.primary[500]} />
+            </View>
+          )}
           <View style={styles.resultContent}>
             <Text style={styles.resultName}>{item.name}</Text>
             <View style={styles.resultMeta}>
-              <MaterialCommunityIcons name="star" size={14} color={colors.warning} />
+              <MaterialCommunityIcons name="star" size={14} color={colors.secondary[500]} />
               <Text style={styles.resultRating}>
                 {item.rating?.toFixed(1)} • {item.subtitle}
               </Text>
@@ -313,23 +297,41 @@ export default function SearchScreen() {
     }
 
     return (
-      <TouchableOpacity
-        onPress={() => {
-          /* Handle product click */
-        }}
-        style={styles.resultItem}
-      >
-        <View style={styles.resultImage}>
-          <MaterialCommunityIcons name="food" size={40} color={colors.primary[500]} />
-        </View>
+      <View style={styles.resultItem}>
+        {item.image ? (
+          <Image source={{ uri: item.image }} style={styles.resultImage} resizeMode="cover" />
+        ) : (
+          <View style={styles.resultImage}>
+            <MaterialCommunityIcons name="food" size={30} color={colors.primary[500]} />
+          </View>
+        )}
         <View style={styles.resultContent}>
           <Text style={styles.resultName}>{item.name}</Text>
           <View style={styles.resultMeta}>
             <Text style={styles.resultCategory}>{item.subtitle}</Text>
-            <Text style={styles.resultPrice}>Kz {item.price?.toFixed(2)}</Text>
+            <Text style={styles.resultPrice}>{item.price != null ? formatPrice(item.price) : ''}</Text>
           </View>
         </View>
-      </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => {
+            dispatch(
+              addItem({
+                id: item.id,
+                title: item.name,
+                price: item.price ?? 0,
+                image: item.image,
+                restaurantId: item.restaurantId,
+              }),
+            );
+          }}
+          style={styles.productAddButton}
+          hitSlop={ROW_HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityLabel={`Adicionar ${item.name} ao carrinho`}
+        >
+          <MaterialCommunityIcons name="plus" size={20} color={colors.primary[500]} />
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -344,7 +346,7 @@ export default function SearchScreen() {
             value={searchQuery}
             onChangeText={handleSearch}
             onClear={handleClear}
-            loading={loading}
+            loading={isFetching}
           />
         </View>
 
@@ -370,13 +372,29 @@ export default function SearchScreen() {
           ))}
         </View>
 
-        {loading && (
+        {isFetching && debouncedQuery.trim() && (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={colors.primary[500]} />
           </View>
         )}
 
-        {!loading && results.length === 0 && searchQuery && (
+        {!isFetching && isError && debouncedQuery.trim() && (
+          <View style={styles.emptyContainer}>
+            <MaterialCommunityIcons name="cloud-alert" size={64} color={colors.neutral[300]} />
+            <Text style={styles.emptyTitle}>Pesquisa indisponível</Text>
+            <Text style={styles.emptySubtitle}>Verifica a ligação e tenta de novo.</Text>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => refetch()}
+              accessibilityRole="button"
+              accessibilityLabel="Tentar pesquisar novamente"
+            >
+              <Text style={styles.retryButtonText}>Tentar novamente</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {!isFetching && !isError && results.length === 0 && Boolean(debouncedQuery.trim()) && (
           <View style={styles.emptyContainer}>
             <MaterialCommunityIcons name="magnify" size={64} color={colors.neutral[300]} />
             <Text style={styles.emptyTitle}>Nenhum resultado encontrado</Text>
@@ -384,7 +402,7 @@ export default function SearchScreen() {
           </View>
         )}
 
-        {!loading && searchQuery && results.length > 0 && (
+        {!isFetching && !isError && Boolean(searchQuery.trim()) && results.length > 0 && (
           <View style={styles.resultsSection}>
             <Text style={styles.resultsTitle}>
               {results.length} resultado{results.length !== 1 ? 's' : ''} encontrado
@@ -394,21 +412,22 @@ export default function SearchScreen() {
               data={results}
               renderItem={renderSearchResult}
               keyExtractor={(item) => `${item.type}-${item.id}`}
-              scrollEnabled={false}
               contentContainerStyle={styles.resultsList}
             />
           </View>
         )}
 
-        {!loading && !searchQuery && (
+        {!isFetching && !searchQuery && (
           <View style={styles.suggestionsContainer}>
             <Text style={styles.suggestionsTitle}>Pesquisas populares</Text>
             <View style={styles.suggestionsList}>
-              {['Pizza', 'Burger', 'Sushi', 'Frango', 'Entrega rápida'].map((suggestion) => (
+              {POPULAR_TERMS.map((suggestion) => (
                 <TouchableOpacity
                   key={suggestion}
                   onPress={() => handleSearch(suggestion)}
                   style={styles.suggestionItem}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Pesquisar ${suggestion}`}
                 >
                   <MaterialCommunityIcons name="magnify" size={16} color={colors.neutral[500]} />
                   <Text style={styles.suggestionText}>{suggestion}</Text>

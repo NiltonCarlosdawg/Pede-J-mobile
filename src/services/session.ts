@@ -58,12 +58,22 @@ export async function loadSession(): Promise<Session | null> {
   const version = generation;
   // Never migrate plaintext tokens. Existing installations must authenticate again.
   await AsyncStorage.multiRemove(['authToken', 'user', 'sessionRole', 'activeVoipCall']);
-  const raw = Platform.OS === 'web' ? null : await SecureStore.getItemAsync(SESSION_KEY);
+  // Web não tem SecureStore — localStorage (via AsyncStorage) é a única opção
+  // disponível; tokens no browser são equivalentemente accessíveis por JS.
+  const read =
+    Platform.OS === 'web'
+      ? AsyncStorage.getItem(SESSION_KEY)
+      : SecureStore.getItemAsync(SESSION_KEY);
+  const raw = await read;
   if (generation !== version) return memorySession;
   try {
     memorySession = raw ? validateSession(JSON.parse(raw)) : null;
   } catch {
-    if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(SESSION_KEY);
+    const wipe =
+      Platform.OS === 'web'
+        ? AsyncStorage.removeItem(SESSION_KEY)
+        : SecureStore.deleteItemAsync(SESSION_KEY);
+    await wipe;
     memorySession = null;
   }
   loaded = true;
@@ -76,7 +86,9 @@ export async function saveSession(value: Session): Promise<void> {
   const write = persistence
     .catch(() => undefined)
     .then(async () => {
-      if (Platform.OS !== 'web') {
+      if (Platform.OS === 'web') {
+        await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      } else {
         await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session), {
           keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
         });
@@ -99,7 +111,7 @@ export async function clearStoredSession(): Promise<void> {
     .catch(() => undefined)
     .then(async () => {
       if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(SESSION_KEY);
-      await AsyncStorage.multiRemove(['authToken', 'user', 'sessionRole', 'activeVoipCall']);
+      await AsyncStorage.multiRemove([SESSION_KEY, 'authToken', 'user', 'sessionRole', 'activeVoipCall']);
     });
   persistence = clear;
   await clear;

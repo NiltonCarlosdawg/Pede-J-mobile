@@ -115,7 +115,7 @@ export default function AddressScreen() {
     } catch (err) {
       const message = (err as { data?: { message?: string | string[] } })?.data?.message;
       const detail = Array.isArray(message) ? message.join('\n') : message;
-      Alert.alert('Erro ao gravar', detail || 'Não foi possível gravar o endereço na API real.');
+      Alert.alert('Erro ao gravar', detail || 'Não foi possível guardar o endereço. Tenta novamente.');
     } finally {
       setSaving(false);
     }
@@ -259,7 +259,7 @@ export default function AddressScreen() {
         {isFetching ? (
           <View style={styles.loadingRow}>
             <ActivityIndicator color={colors.primary[500]} />
-            <Text style={styles.loadingText}>A carregar endereços da API…</Text>
+            <Text style={styles.loadingText}>A carregar endereços…</Text>
           </View>
         ) : null}
         {isError ? (
@@ -272,7 +272,7 @@ export default function AddressScreen() {
             }}
           >
             <Text style={[styles.offlineHint, { flex: 1, color: colors.error }]}>
-              Falha ao carregar endereços da API (PostgreSQL).
+              Não foi possível carregar os seus endereços.
             </Text>
             <TouchableOpacity onPress={() => refetch()}>
               <Text style={{ color: colors.primary[500], fontWeight: '700' }}>
@@ -285,8 +285,7 @@ export default function AddressScreen() {
           <View style={{ alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md }}>
             <MaterialCommunityIcons name="map-marker-off" size={32} color={colors.neutral[400]} />
             <Text style={[styles.offlineHint, { textAlign: 'center' }]}>
-              Nenhum endereço cadastrado ainda. Os endereços vêm do banco (POST /users/me/addresses)
-              — sem dados mock.
+              Ainda não tem endereços guardados. Adicione um para entregar mais rápido.
             </Text>
           </View>
         ) : null}
@@ -373,7 +372,7 @@ export default function AddressScreen() {
                 }}
               >
                 <Text style={{ ...typography.h3, color: colors.onSurface }}>
-                  Novo endereço (API real)
+                  Novo endereço
                 </Text>
                 <TouchableOpacity
                   onPress={() => setShowAdd(false)}
@@ -533,7 +532,14 @@ export default function AddressScreen() {
                 </View>
                 <TouchableOpacity
                   onPress={handleUseLocation}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    minHeight: 44,
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Usar a minha localização atual"
                 >
                   <MaterialCommunityIcons
                     name="crosshairs-gps"
@@ -545,9 +551,15 @@ export default function AddressScreen() {
                   </Text>
                 </TouchableOpacity>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <TouchableOpacity
-                    onPress={() => setFormDefault((v) => !v)}
+                <TouchableOpacity
+                  onPress={() => setFormDefault((v) => !v)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: formDefault }}
+                  aria-checked={formDefault}
+                  accessibilityLabel="Definir como endereço principal"
+                >
+                  <View
                     style={{
                       width: 22,
                       height: 22,
@@ -562,21 +574,16 @@ export default function AddressScreen() {
                     {formDefault ? (
                       <MaterialCommunityIcons name="check" size={14} color={colors.white} />
                     ) : null}
-                  </TouchableOpacity>
+                  </View>
                   <Text style={{ color: colors.neutral[700] }}>Definir como principal</Text>
-                </View>
+                </TouchableOpacity>
 
                 <Button
-                  title={saving ? 'A gravar...' : 'Gravar na API'}
+                  title={saving ? 'A guardar...' : 'Guardar endereço'}
                   onPress={handleSave}
                   loading={saving}
                   disabled={saving}
                 />
-                <Text
-                  style={{ ...typography.bodySm, color: colors.neutral[500], textAlign: 'center' }}
-                >
-                  POST /users/me/addresses → Postgres (sem mock)
-                </Text>
               </ScrollView>
             </Pressable>
           </Pressable>

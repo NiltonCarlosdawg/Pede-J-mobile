@@ -32,6 +32,9 @@ export function Button({
     <TouchableOpacity
       onPress={onPress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={[
         styles.button,
         {
@@ -40,6 +43,7 @@ export function Button({
           paddingHorizontal: pad * 1.5,
           borderWidth: variant === 'secondary' ? 2 : 0,
           borderColor: colors.primary[500],
+          minHeight: 44,
         },
       ]}
     >

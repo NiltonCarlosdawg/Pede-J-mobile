@@ -288,7 +288,7 @@ export default function DriverRatingScreen() {
 
         {/* Tags */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>O que você destacaria?</Text>
+          <Text style={styles.sectionTitle}>O que destacaria?</Text>
           <View style={styles.tagsContainer}>
             {QUICK_TAGS.map((tag) => (
               <TouchableOpacity

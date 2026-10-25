@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -12,9 +12,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Header } from '../../src/components/ui/Header';
-import { useAppSelector } from '../../src/store';
-import { selectOrders, type Order } from '../../src/store/ordersSlice';
+import { useAppDispatch, useAppSelector } from '../../src/store';
+import { selectOrders, loadOrders, remoteToSnapshot, type Order } from '../../src/store/ordersSlice';
 import { selectRatingByOrder, selectDriverRatingByOrder } from '../../src/store/ratingsSlice';
+import { useGetOrdersQuery } from '../../src/hooks/useApi';
 import { spacing, formatPrice, typography } from '../../src/theme';
 import { useTheme } from '../../src/hooks/useTheme';
 
@@ -127,7 +128,28 @@ function OrderItemCard({
 
 export default function OrdersScreen() {
   const router = useRouter();
-  const allOrders = useAppSelector(selectOrders);
+  const dispatch = useAppDispatch();
+  const locallyAdded = useAppSelector(selectOrders);
+  const ordersQuery = useGetOrdersQuery({ limit: 100 });
+  const remoteSnapshot = useMemo(
+    () => (ordersQuery.data?.data ?? []).map(remoteToSnapshot),
+    [ordersQuery.data],
+  );
+
+  // Hidrata a slice com os pedidos do servidor: local (novo pedido) tem
+  // prioridade; sem isto, ao reabrir a app o histórico aparecia vazio.
+  useEffect(() => {
+    if (!remoteSnapshot.length) return;
+    dispatch(loadOrders(remoteSnapshot));
+    // Uma vez por arranque da query; refetch manual carrega de novo.
+  }, [remoteSnapshot, dispatch]);
+
+  const allOrders = useMemo(() => {
+    const byId = new Map<string, Order>();
+    for (const remote of remoteSnapshot) byId.set(remote.id, remote);
+    for (const local of locallyAdded) byId.set(local.id, local);
+    return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [remoteSnapshot, locallyAdded]);
   const { colors: themeColors } = useTheme();
   const [page, setPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -275,19 +297,21 @@ export default function OrdersScreen() {
     }, 300);
   }, [loadingMore, flatData, allOrders.length]);
 
-  if (allOrders.length === 0) {
+  if (ordersQuery.isError) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <Header title="Meus Pedidos" />
         <View style={styles.emptyState}>
           <MaterialCommunityIcons
-            name="clipboard-text-outline"
+            name="cloud-alert"
             size={64}
             color={themeColors.neutral[300]}
             style={styles.emptyIcon}
           />
-          <Text style={styles.emptyTitle}>Nenhum pedido ainda</Text>
-          <Text style={styles.emptyText}>Faça seu primeiro pedido e ele aparecerá aqui.</Text>
+          <Text style={styles.emptyTitle}>Pedidos indisponíveis</Text>
+          <Text style={styles.emptyText}>
+            Não foi possível aceder ao histórico. Verifica a ligação e tenta de novo.
+          </Text>
           <TouchableOpacity
             style={{
               backgroundColor: themeColors.primary[500],
@@ -295,13 +319,50 @@ export default function OrdersScreen() {
               paddingHorizontal: spacing.lg,
               borderRadius: 16,
             }}
-            onPress={() => router.push('/(tabs)')}
+            onPress={() => ordersQuery.refetch()}
           >
             <Text style={{ color: themeColors.white, fontSize: 16, fontWeight: '700' }}>
-              Explorar restaurantes
+              Tentar novamente
             </Text>
           </TouchableOpacity>
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (allOrders.length === 0 && (ordersQuery.isFetching || locallyAdded.length === 0)) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <Header title="Meus Pedidos" />
+        {ordersQuery.isFetching ? (
+          <View style={styles.emptyState}>
+            <ActivityIndicator size="large" color={themeColors.primary[500]} />
+          </View>
+        ) : (
+          <View style={styles.emptyState}>
+            <MaterialCommunityIcons
+              name="clipboard-text-outline"
+              size={64}
+              color={themeColors.neutral[300]}
+              style={styles.emptyIcon}
+            />
+            <Text style={styles.emptyTitle}>Nenhum pedido ainda</Text>
+            <Text style={styles.emptyText}>Faça seu primeiro pedido e ele aparecerá aqui.</Text>
+            <TouchableOpacity
+              style={{
+                backgroundColor: themeColors.primary[500],
+                paddingVertical: 12,
+                paddingHorizontal: spacing.lg,
+                borderRadius: 16,
+              }}
+              onPress={() => router.push('/(tabs)')}
+            >
+              <Text style={{ color: themeColors.white, fontSize: 16, fontWeight: '700' }}>
+                Explorar restaurantes
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </SafeAreaView>
     );
   }

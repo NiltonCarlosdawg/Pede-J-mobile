@@ -7,16 +7,43 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../src/components/ui/Header';
 import { useAppDispatch, useAppSelector } from '../src/store';
 import { decrementItem, incrementItem } from '../src/store/cartSlice';
-import { selectCartItems, selectCartSubtotal } from '../src/store/cartSelectors';
+import {
+  selectCartItems,
+  selectCartRestaurantId,
+  selectCartSubtotal,
+} from '../src/store/cartSelectors';
 import { spacing, formatPrice, typography } from '../src/theme';
 import { useTheme } from '../src/hooks/useTheme';
+import { useGetAddressesQuery, useGetRestaurantByIdQuery } from '../src/hooks/useApi';
+import type { Address } from '../src/types';
 
 export default function CarrinhoScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const items = useAppSelector(selectCartItems);
   const subtotal = useAppSelector(selectCartSubtotal);
+  const cartRestaurantId = useAppSelector(selectCartRestaurantId);
   const { colors } = useTheme();
+
+  // Endereços reais do utilizador (antes era um endereço fixo "Rua das Flores").
+  const { data: apiAddresses, isFetching: addressesLoading } = useGetAddressesQuery();
+  const addresses: Address[] = useMemo(() => {
+    if (Array.isArray(apiAddresses)) return apiAddresses as unknown as Address[];
+    if (Array.isArray((apiAddresses as any)?.data)) return (apiAddresses as any).data as Address[];
+    return [];
+  }, [apiAddresses]);
+  const deliveryAddress = useMemo(
+    () => addresses.find((a) => a.isDefault) ?? addresses[0] ?? null,
+    [addresses],
+  );
+
+  // Taxa de entrega real do restaurante do carrinho (antes dizia sempre "Grátis").
+  const { data: restaurantData } = useGetRestaurantByIdQuery(cartRestaurantId ?? '', {
+    skip: !cartRestaurantId || items.length === 0,
+  });
+  const restaurant = restaurantData ?? null;
+  const deliveryFee: number = restaurant?.deliveryFee ?? 0;
+  const total = subtotal + deliveryFee;
 
   const styles = useMemo(
     () =>
@@ -52,6 +79,10 @@ export default function CarrinhoScreen() {
           borderRadius: 16,
           backgroundColor: colors.surfaceContainer,
         },
+        itemImagePlaceholder: {
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
         itemInfo: { flex: 1, marginLeft: spacing.sm, justifyContent: 'center' },
         itemName: { ...typography.labelLg, color: colors.onSurface, marginBottom: 4 },
         itemPrice: {
@@ -62,9 +93,9 @@ export default function CarrinhoScreen() {
         },
         itemControls: { flexDirection: 'row', alignItems: 'center' },
         quantityButton: {
-          width: 32,
-          height: 32,
-          borderRadius: 16,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           backgroundColor: colors.surfaceContainer,
           alignItems: 'center',
           justifyContent: 'center',
@@ -130,7 +161,12 @@ export default function CarrinhoScreen() {
         addressLabel: { ...typography.labelCaps, color: colors.neutral[500], marginBottom: 2 },
         address: { ...typography.bodySm, fontWeight: '600', color: colors.onSurface },
         addressNeighborhood: { ...typography.bodySm, color: colors.neutral[500] },
-        changeButton: { ...typography.labelLg, color: colors.primary[500] },
+        changeButton: {
+          minHeight: 44,
+          justifyContent: 'center',
+          paddingHorizontal: spacing.sm,
+        },
+        changeButtonText: { ...typography.labelLg, color: colors.primary[500] },
         itemsSection: { gap: spacing.sm },
         itemContent: { flex: 1, justifyContent: 'center' },
         itemFooter: {
@@ -178,7 +214,6 @@ export default function CarrinhoScreen() {
           paddingBottom: spacing.lg,
           backgroundColor: colors.background,
         },
-        checkoutButtonDisabled: { opacity: 0.5 },
       }),
     [colors],
   );
@@ -194,11 +229,34 @@ export default function CarrinhoScreen() {
           </View>
           <View style={styles.addressContent}>
             <Text style={styles.addressLabel}>ENTREGAR EM</Text>
-            <Text style={styles.address}>Rua das Flores, 123 - Apto 45</Text>
-            <Text style={styles.addressNeighborhood}>Centro, Luanda</Text>
+            {addressesLoading && !deliveryAddress ? (
+              <Text style={styles.addressNeighborhood}>A carregar endereço…</Text>
+            ) : deliveryAddress ? (
+              <>
+                <Text style={styles.address} numberOfLines={1}>
+                  {deliveryAddress.address}
+                </Text>
+                <Text style={styles.addressNeighborhood} numberOfLines={1}>
+                  {[deliveryAddress.neighborhood, deliveryAddress.city]
+                    .filter(Boolean)
+                    .join(', ')}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.addressNeighborhood}>Ainda sem endereço escolhido</Text>
+            )}
           </View>
-          <TouchableOpacity onPress={() => router.push('/endereco')}>
-            <Text style={styles.changeButton}>Trocar</Text>
+          <TouchableOpacity
+            onPress={() => router.push('/endereco')}
+            style={styles.changeButton}
+            accessibilityRole="button"
+            accessibilityLabel={
+              deliveryAddress ? 'Trocar endereço de entrega' : 'Escolher endereço de entrega'
+            }
+          >
+            <Text style={styles.changeButtonText}>
+              {deliveryAddress ? 'Trocar' : 'Escolher'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -206,14 +264,17 @@ export default function CarrinhoScreen() {
           <View style={styles.itemsSection}>
             {items.map((item) => (
               <View key={item.id} style={styles.itemCard}>
-                <Image
-                  source={{
-                    uri:
-                      item.image ??
-                      'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=200',
-                  }}
-                  style={styles.itemImage}
-                />
+                {item.image ? (
+                  <Image source={{ uri: item.image }} style={styles.itemImage} />
+                ) : (
+                  <View style={[styles.itemImage, styles.itemImagePlaceholder]}>
+                    <MaterialCommunityIcons
+                      name="food-outline"
+                      size={28}
+                      color={colors.neutral[500]}
+                    />
+                  </View>
+                )}
                 <View style={styles.itemContent}>
                   <Text style={styles.itemName} numberOfLines={2}>
                     {item.title}
@@ -224,6 +285,8 @@ export default function CarrinhoScreen() {
                       <TouchableOpacity
                         style={styles.quantityButton}
                         onPress={() => dispatch(decrementItem(item.id))}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Diminuir quantidade de ${item.title}`}
                       >
                         <MaterialCommunityIcons
                           name="minus"
@@ -231,10 +294,17 @@ export default function CarrinhoScreen() {
                           color={colors.primary[500]}
                         />
                       </TouchableOpacity>
-                      <Text style={styles.quantityText}>{item.quantity}</Text>
+                      <Text
+                        style={styles.quantityText}
+                        accessibilityLabel={`Quantidade: ${item.quantity}`}
+                      >
+                        {item.quantity}
+                      </Text>
                       <TouchableOpacity
                         style={styles.quantityButton}
                         onPress={() => dispatch(incrementItem(item.id))}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Aumentar quantidade de ${item.title}`}
                       >
                         <MaterialCommunityIcons name="plus" size={18} color={colors.primary[500]} />
                       </TouchableOpacity>
@@ -246,7 +316,7 @@ export default function CarrinhoScreen() {
 
             <TouchableOpacity
               style={styles.addMoreButton}
-              onPress={() => router.push('/restaurantes')}
+              onPress={() => router.push('/(tabs)/restaurantes')}
             >
               <MaterialCommunityIcons name="plus-circle" size={20} color={colors.primary[500]} />
               <Text style={styles.addMoreText}>Adicionar mais itens</Text>
@@ -267,40 +337,49 @@ export default function CarrinhoScreen() {
             </Text>
             <TouchableOpacity
               style={styles.emptyButton}
-              onPress={() => router.push('/restaurantes')}
+              onPress={() => router.push('/(tabs)/restaurantes')}
             >
               <Text style={styles.emptyButtonText}>Ver restaurantes</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>Resumo do Pedido</Text>
+        {items.length > 0 && (
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryTitle}>Resumo do Pedido</Text>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Subtotal</Text>
             <Text style={styles.summaryValue}>{formatPrice(subtotal)}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Taxa de Entrega</Text>
-            <Text style={[styles.summaryValue, styles.freeDelivery]}>Grátis</Text>
+            <Text
+              style={[styles.summaryValue, deliveryFee === 0 && styles.freeDelivery]}
+            >
+              {deliveryFee === 0 ? 'Grátis' : formatPrice(deliveryFee)}
+            </Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalValue}>{formatPrice(subtotal)}</Text>
+            <Text style={styles.totalValue}>{formatPrice(total)}</Text>
           </View>
-        </View>
+          </View>
+        )}
       </ScrollView>
 
-      <View style={styles.checkoutContainer}>
-        <TouchableOpacity
-          style={[styles.checkoutButton, !items.length && styles.checkoutButtonDisabled]}
-          onPress={() => router.push('/checkout')}
-          disabled={!items.length}
-        >
-          <Text style={styles.checkoutText}>Finalizar Pedido</Text>
-        </TouchableOpacity>
-      </View>
+      {items.length > 0 && (
+        <View style={styles.checkoutContainer}>
+          <TouchableOpacity
+            style={styles.checkoutButton}
+            onPress={() => router.push('/checkout')}
+            accessibilityRole="button"
+            accessibilityLabel={`Finalizar pedido, total ${formatPrice(total)}`}
+          >
+            <Text style={styles.checkoutText}>Finalizar Pedido</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </SafeAreaView>
   );
 }

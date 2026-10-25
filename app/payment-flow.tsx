@@ -7,14 +7,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../src/components/ui/Button';
 import { Header } from '../src/components/ui/Header';
 import { useAppDispatch, useAppSelector } from '../src/store';
-import { selectOrders } from '../src/store/ordersSlice';
+import { selectOrders, type Order } from '../src/store/ordersSlice';
 import {
   createPaymentTransaction,
   updateTransactionStatus,
+  selectPaymentMethods,
+  isPaymentMethodAvailable,
 } from '../src/store/paymentMethodsSlice';
 import { spacing, typography, formatPrice } from '../src/theme';
 import { useTheme } from '../src/hooks/useTheme';
-import { useGetPaymentQuery, useInitiatePaymentMutation, useGetOrderPaymentsQuery } from '../src/hooks/useApi';
+import {
+  useGetPaymentQuery,
+  useInitiatePaymentMutation,
+  useGetOrderPaymentsQuery,
+  useGetOrderByIdQuery,
+} from '../src/hooks/useApi';
 import { PaymentMethod, PaymentResponse } from '../src/types';
 import { playPaymentSuccess } from '../src/utils/sounds';
 
@@ -26,9 +33,19 @@ export default function PaymentFlowScreen() {
   const { colors } = useTheme();
   const dispatch = useAppDispatch();
   const orders = useAppSelector(selectOrders);
-  const order = orders.find((o) => o.id === orderId);
+  // Deep link frio: a slice local pode ainda não ter o pedido — vai à API.
+  const { data: serverDetail, isFetching: orderFetching } = useGetOrderByIdQuery(orderId, {
+    skip: !orderId,
+  });
+  const serverOrder = (serverDetail as unknown as { order?: Order } | undefined)?.order;
+  const order = orders.find((o) => o.id === orderId) ?? serverOrder;
+  const orderMissing = Boolean(orderId) && !orderFetching && !order;
 
-  const paymentMethod = order?.payment as PaymentMethod | undefined;
+  const storedPaymentMethods = useAppSelector(selectPaymentMethods);
+  const paymentMethod =
+    (order?.payment as PaymentMethod | undefined) ??
+    storedPaymentMethods.find((m) => m.isDefault && isPaymentMethodAvailable(m)) ??
+    storedPaymentMethods.find((m) => isPaymentMethodAvailable(m));
   const [initiatePayment] = useInitiatePaymentMutation();
 
   const [step, setStep] = useState<'confirm' | 'phone' | 'processing' | 'awaiting' | 'success' | 'expired'>(
@@ -80,6 +97,7 @@ export default function PaymentFlowScreen() {
           justifyContent: 'center',
         },
         methodName: { ...typography.labelLg, color: colors.onSurface, fontWeight: '700' },
+        methodInfoText: { flex: 1 },
         methodDesc: { ...typography.bodySm, color: colors.neutral[500], marginTop: 2 },
         sectionTitle: { ...typography.h3, color: colors.onSurface, marginBottom: spacing.md },
         description: {
@@ -467,14 +485,11 @@ export default function PaymentFlowScreen() {
               color={colors.primary[500]}
             />
           </View>
-          <View>
+          <View style={styles.methodInfoText}>
             <Text style={styles.methodName}>{paymentMethod?.label}</Text>
             <Text style={styles.methodDesc}>{getMethodDescription()}</Text>
           </View>
         </View>
-
-        <Text style={styles.sectionTitle}>Confirme o pagamento dos produtos</Text>
-        <Text style={styles.description}>{getMethodDescription()}</Text>
 
         {(paymentMethod?.type === 'paypay' || paymentMethod?.type === 'unitel_money') && (
           <>
@@ -555,7 +570,7 @@ export default function PaymentFlowScreen() {
         <Text style={styles.description}>
           {isFacipay
             ? 'Insira o número de telefone associado à sua conta FaciPay. Vamos abrir o app FaciPay para você confirmar o pagamento.'
-            : 'Insira o número de telefone associado à sua conta Multicaixa Express. Você receberá uma notificação no aplicativo do seu banco para confirmar o pagamento.'}
+            : 'Insira o número de telefone associado à sua conta Multicaixa Express. Receberá uma notificação na aplicação do seu banco para confirmar o pagamento.'}
         </Text>
 
         <Text
@@ -719,7 +734,7 @@ export default function PaymentFlowScreen() {
         <Text style={styles.awaitingSubtext}>
           {isFacipay
             ? 'Abra o app FaciPay e confirme o pagamento.\nAssim que confirmar, voltaremos automaticamente.'
-            : 'Um pedido de pagamento foi enviado para o seu telemóvel.\nConfirme a transação no aplicativo do seu banco.'}
+            : 'Um pedido de pagamento foi enviado para o seu telemóvel.\nConfirme a transação na aplicação do seu banco.'}
         </Text>
 
         <Text style={styles.timerText}>{formatTimer(timer)}</Text>
@@ -873,7 +888,7 @@ export default function PaymentFlowScreen() {
             title="Ver Pedido"
             onPress={() =>
               router.replace({
-                pathname: '/(auth)/order-success',
+                pathname: '/order-success',
                 params: { orderId, total: String(shownAmount) },
               })
             }
@@ -888,7 +903,7 @@ export default function PaymentFlowScreen() {
       case 'paypay':
         return 'O pagamento será debitado da sua carteira PayPay. Insira o PIN de confirmação.';
       case 'multicaixa_express':
-        return 'Você receberá uma notificação no app do seu banco para confirmar o pagamento.';
+        return 'Receberá uma notificação na aplicação do seu banco para confirmar o pagamento.';
       case 'unitel_money':
         return 'O pagamento será debitado da sua carteira Unitel Money. Insira o PIN de confirmação.';
       case 'facipay':
@@ -898,11 +913,33 @@ export default function PaymentFlowScreen() {
     }
   }
 
+  if (orderMissing) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <Header title="Pagamento" showBack onBackPress={() => router.back()} />
+        <View style={styles.content}>
+          <View style={styles.orderInfo}>
+            <Text style={styles.orderLabel}>Pedido</Text>
+            <Text style={styles.orderValue}>Pedido não encontrado</Text>
+            <Text style={styles.description}>
+              Volte ao histórico de pedidos e tente novamente.
+            </Text>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header title="Pagamento" showBack onBackPress={() => router.back()} />
       <View style={styles.content}>
-        {step === 'confirm' && renderConfirmStep()}
+        {step === 'confirm' &&
+          (orderFetching && !order ? (
+            <Text style={styles.description}>A carregar o pedido…</Text>
+          ) : (
+            renderConfirmStep()
+          ))}
         {step === 'phone' && renderPhoneStep()}
         {step === 'processing' && renderProcessingStep()}
         {step === 'awaiting' && renderAwaitingStep()}

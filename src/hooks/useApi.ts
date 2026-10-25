@@ -27,6 +27,7 @@ export {
   useGetRestaurantStatsQuery,
   useGetRestaurantsQuery,
   useGetUnreadMessagesQuery,
+  useSearchAllQuery,
   useInitiatePaymentMutation,
   useLazyGetMyRestaurantQuery,
   useLoginMutation,

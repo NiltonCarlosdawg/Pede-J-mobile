@@ -10,10 +10,10 @@ export default function TabLayout() {
     () => ({
       backgroundColor: colors.surface,
       borderTopWidth: 1,
-      borderTopColor: colors.primary[100],
-      height: 64,
-      paddingBottom: 8,
-      paddingTop: 8,
+      borderTopColor: colors.neutral[100],
+      height: 60,
+      paddingBottom: 6,
+      paddingTop: 6,
     }),
     [colors],
   );
@@ -24,7 +24,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.primary[500],
         tabBarInactiveTintColor: colors.neutral[500],
         tabBarStyle,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' as const },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const },
         headerShown: false,
       }}
     >

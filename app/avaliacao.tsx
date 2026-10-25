@@ -226,7 +226,7 @@ export default function RatingScreen() {
 
         {/* Rating Stars */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Como foi sua experiência?</Text>
+          <Text style={styles.sectionTitle}>Como foi a sua experiência?</Text>
           <View style={styles.ratingContainer}>
             {[1, 2, 3, 4, 5].map((star) => (
               <TouchableOpacity
@@ -250,7 +250,7 @@ export default function RatingScreen() {
           <Text style={styles.sectionTitle}>Deixe um comentário (opcional)</Text>
           <TextInput
             style={styles.commentInput}
-            placeholder="Conte mais sobre sua experiência..."
+            placeholder="Conte-nos mais sobre a sua experiência..."
             placeholderTextColor={colors.neutral[500]}
             value={comment}
             onChangeText={setComment}
@@ -261,7 +261,7 @@ export default function RatingScreen() {
 
         {/* Tags */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>O que você destacaria?</Text>
+          <Text style={styles.sectionTitle}>O que destacaria?</Text>
           <View style={styles.tagsContainer}>
             {QUICK_TAGS.map((tag) => (
               <TouchableOpacity

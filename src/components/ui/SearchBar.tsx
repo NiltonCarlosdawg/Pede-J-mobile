@@ -38,7 +38,7 @@ export function SearchBar({
         returnKeyType="search"
         editable={!loading}
       />
-      {value && !loading && (
+      {Boolean(value) && !loading && (
         <TouchableOpacity onPress={onClear} style={styles.clearButton}>
           <MaterialCommunityIcons name="close" size={18} color={colors.neutral[400]} />
         </TouchableOpacity>

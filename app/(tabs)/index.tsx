@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../src/components/ui/Header';
 import { loadFavoriteRestaurantIds, toggleFavoriteRestaurant } from '../../src/services/favorites';
 import { useAppSelector } from '../../src/store';
-import { selectCartCount, selectCartSubtotal } from '../../src/store/cartSelectors';
+import { selectCartCount } from '../../src/store/cartSelectors';
 import { spacing, formatPrice, typography } from '../../src/theme';
 import { useGetRestaurantsQuery } from '../../src/hooks/useApi';
 import { useTheme } from '../../src/hooks/useTheme';
@@ -25,7 +25,6 @@ export default function HomeScreen() {
   const router = useRouter();
   const user = useAppSelector((state) => state.auth.user);
   const cartCount = useAppSelector(selectCartCount);
-  const cartSubtotal = useAppSelector(selectCartSubtotal);
   const { colors } = useTheme();
 
   const firstName = user?.name?.split(' ')[0] ?? '';
@@ -99,19 +98,6 @@ export default function HomeScreen() {
           ...typography.labelLg,
           color: colors.neutral[700],
           marginBottom: 4,
-        },
-        heroBadge: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: colors.surface,
-          paddingHorizontal: spacing.sm,
-          paddingVertical: spacing.xs,
-          borderRadius: 12,
-          gap: 4,
-        },
-        heroBadgeText: {
-          ...typography.labelCaps,
-          color: colors.primary[500],
         },
         heroStatsRow: {
           flexDirection: 'row',
@@ -236,9 +222,9 @@ export default function HomeScreen() {
           position: 'absolute',
           top: spacing.sm,
           right: spacing.sm,
-          width: 36,
-          height: 36,
-          borderRadius: 18,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           backgroundColor: colors.surface,
           alignItems: 'center',
           justifyContent: 'center',
@@ -291,13 +277,11 @@ export default function HomeScreen() {
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
             <View style={styles.heroTextBlock}>
-              <Text style={styles.kicker}>Ola, {firstName}</Text>
+              <Text style={styles.kicker}>
+                {firstName ? `Olá, ${firstName}` : 'Olá'}
+              </Text>
               <Text style={styles.heroTitle}>O que vamos pedir hoje?</Text>
               <Text style={styles.heroSubtitle}>Explorar restaurantes e fazer o seu pedido.</Text>
-            </View>
-            <View style={styles.heroBadge}>
-              <MaterialCommunityIcons name="flash" size={22} color={colors.primary[500]} />
-              <Text style={styles.heroBadgeText}>20 min</Text>
             </View>
           </View>
 
@@ -325,18 +309,20 @@ export default function HomeScreen() {
 
         <TouchableOpacity
           style={styles.searchContainer}
-          onPress={() => router.push('/(tabs)/restaurantes')}
+          onPress={() => router.push('/search')}
           activeOpacity={0.9}
+          accessibilityRole="search"
+          accessibilityLabel="Pesquisar pratos ou restaurantes"
         >
           <MaterialCommunityIcons name="magnify" size={24} color={colors.neutral[500]} />
-          <Text style={styles.searchHint}>Pratos, restaurantes ou tipos...</Text>
+          <Text style={styles.searchHint}>Pesquisar pratos ou restaurantes...</Text>
         </TouchableOpacity>
 
         <View style={[styles.section, styles.lastSection]}>
           <View style={styles.sectionHeader}>
             <View>
               <Text style={styles.sectionTitle}>Restaurantes</Text>
-              <Text style={styles.sectionMeta}>Os melhores perto de voce</Text>
+              <Text style={styles.sectionMeta}>Os melhores perto de você</Text>
             </View>
             <TouchableOpacity onPress={() => router.push('/(tabs)/restaurantes')}>
               <Text style={styles.sectionLink}>Ver todos</Text>
@@ -365,6 +351,7 @@ export default function HomeScreen() {
                   onPress={() =>
                     router.push({ pathname: '/restaurante', params: { id: restaurant.id } })
                   }
+                  accessibilityLabel={`Abrir ${restaurant.name}`}
                 >
                   <Image
                     source={{ uri: restaurant.image }}
@@ -373,6 +360,12 @@ export default function HomeScreen() {
                   <TouchableOpacity
                     style={styles.restaurantFavoriteButton}
                     onPress={() => handleToggleFavorite(restaurant.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      restaurant.favorite
+                        ? `Remover ${restaurant.name} dos favoritos`
+                        : `Adicionar ${restaurant.name} aos favoritos`
+                    }
                   >
                     <MaterialCommunityIcons
                       name={restaurant.favorite ? 'heart' : 'heart-outline'}
@@ -409,7 +402,7 @@ export default function HomeScreen() {
                       <Text style={styles.restaurantDeliveryFeeHorizontal}>
                         {restaurant.deliveryFee > 0
                           ? formatPrice(restaurant.deliveryFee)
-                          : 'Gratis'}
+                          : 'Grátis'}
                       </Text>
                     </View>
                   </View>
@@ -438,9 +431,8 @@ export default function HomeScreen() {
       <Header
         showLogo={true}
         showAvatar={true}
-        showCartBadge={cartCount > 0}
+        showCart={true}
         cartItems={cartCount}
-        cartTotal={formatPrice(cartSubtotal)}
         avatarUrl={avatarUrl}
       />
 

@@ -267,7 +267,7 @@ export default function LoginScreen() {
           <View style={styles.footer}>
             <Text style={styles.footerText}>Não tem conta? </Text>
             <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
-              <Text style={styles.footerLink}>Cadastre-se</Text>
+              <Text style={styles.footerLink}>Registe-se</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

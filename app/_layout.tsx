@@ -4,12 +4,15 @@ import {
   DefaultTheme,
   ThemeProvider as NavigationThemeProvider,
   Stack,
+  usePathname,
   useRouter,
 } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, StatusBar, Text, View, Button } from 'react-native';
+import { Platform, StatusBar, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Button as UiButton } from '../src/components/ui/Button';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
@@ -73,6 +76,7 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
+  const { colors } = useTheme();
   const dispatch = useAppDispatch();
   const { initialized } = useAppSelector((state) => state.auth);
   const [isLoading, setIsLoading] = useState(true);
@@ -136,18 +140,58 @@ function RootLayoutNav() {
 
   if (bootError)
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16 }}>
-        <Text>Não foi possível verificar a sessão. Verifique a ligação e tente novamente.</Text>
-        <Button title="Tentar novamente" onPress={() => setAttempt((value) => value + 1)} />
-        <Button
-          title="Entrar com outra conta"
-          onPress={() => {
-            void clearStoredSession().then(() => {
-              setBootError(false);
-              setIsLoading(false);
-            });
-          }}
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+          gap: 8,
+          backgroundColor: colors.background,
+        }}
+      >
+        <MaterialCommunityIcons
+          name="cloud-alert"
+          size={48}
+          color={colors.primary[500]}
+          style={{ marginBottom: 8 }}
         />
+        <Text style={{ fontSize: 20, fontWeight: '700', color: colors.onSurface }}>
+          Não foi possível iniciar
+        </Text>
+        <Text
+          style={{
+            fontSize: 14,
+            textAlign: 'center',
+            color: colors.neutral[500],
+            marginBottom: 16,
+          }}
+        >
+          Não foi possível verificar a sessão. Verifica a ligação e tenta de novo.
+        </Text>
+        <View style={{ gap: 12, alignSelf: 'stretch' }}>
+          <UiButton
+            title="Tentar novamente"
+            onPress={() => setAttempt((value) => value + 1)}
+          />
+          <Text
+            style={{
+              textAlign: 'center',
+              paddingVertical: 16,
+              fontSize: 15,
+              fontWeight: '600',
+              color: colors.neutral[500],
+            }}
+            onPress={() => {
+              void clearStoredSession().then(() => {
+                setBootError(false);
+                setIsLoading(false);
+              });
+            }}
+          >
+            Entrar com outra conta
+          </Text>
+        </View>
       </View>
     );
 
@@ -156,6 +200,8 @@ function RootLayoutNav() {
   return (
     <>
       {showSplash && <AnimatedSplashScreen isReady={isReady} onComplete={handleSplashComplete} />}
+      {/* O navigator só monta com a sessão resolvida: sem isto, a primeira
+          avaliação dos guards rebenta deep links autenticados. */}
       {!showSplash && <RootLayoutNavContent />}
     </>
   );
@@ -163,10 +209,17 @@ function RootLayoutNav() {
 
 function RootLayoutNavContent() {
   const router = useRouter();
+  const pathname = usePathname();
   const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector((state) => Boolean(state.auth.token));
   const role = useAppSelector((state) => state.auth.role);
   const { isDark, colors } = useTheme();
+
+  // Rotas do grupo (auth) — só visíveis sem sessão. O grupo deixa de existir
+  // depois de mover order-success para raiz (fluxo cliente autenticado).
+  const AUTH_PATHS = ['/onboarding', '/profile-select', '/login', '/register', '/forgot'];
+  const isAuthPath = Boolean(pathname && AUTH_PATHS.some((p) => pathname.startsWith(p)));
+  const booted = useAppSelector((state) => state.auth.initialized);
 
   useEffect(() => {
     // Restaura o carrinho salvo no boot (independe de sessão, como favoritos/tema).
@@ -194,16 +247,29 @@ function RootLayoutNavContent() {
   }, [dispatch, isAuthenticated]);
 
   useEffect(() => {
+    // Redireciona só quando a rota actual pertence ao grupo errado — e nunca
+    // antes do estado de auth estar hidratado (senão o deep link dá um salto
+    // pelo login e perde o destino).
+    if (!booted) return;
     if (!isAuthenticated) {
-      router.replace('/(auth)/login' as never);
+      if (!isAuthPath) router.replace('/(auth)/login' as never);
       return;
     }
-    let target: string;
-    if (role === 'delivery') target = '/(delivery)';
-    else if (role === 'restaurant') target = '/(restaurant)';
-    else target = '/(tabs)';
-    router.replace(target as never);
-  }, [isAuthenticated, role, router]);
+    if (isAuthPath) {
+      if (role === 'delivery') router.replace('/(delivery)' as never);
+      else if (role === 'restaurant') router.replace('/(restaurant)' as never);
+      else router.replace('/(tabs)' as never);
+      return;
+    }
+    // "/" é ambíguo: (delivery)/index e (tabs)/index partilham o mesmo URL e a
+    // ordem do sistema de ficheiros daria prioridade a (delivery). O replace
+    // mantém o URL "/" mas garante o grupo certo para a role.
+    if (pathname === '/') {
+      if (role === 'delivery') router.replace('/(delivery)' as never);
+      else if (role === 'restaurant') router.replace('/(restaurant)' as never);
+      else router.replace('/(tabs)' as never);
+    }
+  }, [isAuthenticated, role, isAuthPath, booted, router, pathname]);
 
   // Listen for notifications and add them to the store (native only)
   useEffect(() => {
@@ -242,53 +308,49 @@ function RootLayoutNavContent() {
           animation: 'slide_from_right',
         }}
       >
-        <Stack.Protected guard={isAuthenticated && role === 'client'}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="restaurante" options={{ headerShown: false, presentation: 'card' }} />
-          <Stack.Screen name="carrinho" options={{ headerShown: false, presentation: 'modal' }} />
-          <Stack.Screen name="checkout" options={{ headerShown: false, presentation: 'modal' }} />
-          <Stack.Screen name="endereco" options={{ headerShown: false, presentation: 'modal' }} />
-          <Stack.Screen name="search" options={{ headerShown: false, presentation: 'card' }} />
-          <Stack.Screen
-            name="payment-methods"
-            options={{ headerShown: false, presentation: 'card' }}
-          />
-          <Stack.Screen name="chat" options={{ headerShown: false, presentation: 'modal' }} />
-          <Stack.Screen name="avaliacao" options={{ headerShown: false, presentation: 'modal' }} />
-          <Stack.Screen
-            name="avaliacao-entregador"
-            options={{ headerShown: false, presentation: 'modal' }}
-          />
-          <Stack.Screen
-            name="payment-flow"
-            options={{ headerShown: false, presentation: 'modal' }}
-          />
-          <Stack.Screen name="promocoes" options={{ headerShown: false, presentation: 'card' }} />
-          <Stack.Screen
-            name="produto-modal"
-            options={{ headerShown: false, presentation: 'modal' }}
-          />
-        </Stack.Protected>
-        <Stack.Protected guard={isAuthenticated && role === 'delivery'}>
-          <Stack.Screen name="(delivery)" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Protected guard={isAuthenticated && role === 'restaurant'}>
-          <Stack.Screen name="(restaurant)" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Protected guard={isAuthenticated}>
-          <Stack.Screen
-            name="notifications"
-            options={{ headerShown: false, presentation: 'modal' }}
-          />
-          <Stack.Screen
-            name="call"
-            options={{ headerShown: false, presentation: 'fullScreenModal' }}
-          />
-          <Stack.Screen name="modal" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!isAuthenticated}>
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        </Stack.Protected>
+        {/* Guards de papel/sessão vivem no efeito de redirect em cima — os
+            Stack.Protected avaliavam antes da hidratação da sessão e
+            rebentavam deep links (ex.: /perfil → bounce para a home). */}
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="restaurante" options={{ headerShown: false, presentation: 'card' }} />
+        <Stack.Screen name="carrinho" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="checkout" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="endereco" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="search" options={{ headerShown: false, presentation: 'card' }} />
+        <Stack.Screen
+          name="payment-methods"
+          options={{ headerShown: false, presentation: 'card' }}
+        />
+        <Stack.Screen name="chat" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="avaliacao" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen
+          name="avaliacao-entregador"
+          options={{ headerShown: false, presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="payment-flow"
+          options={{ headerShown: false, presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="order-success"
+          options={{ headerShown: false, presentation: 'modal' }}
+        />
+        <Stack.Screen name="promocoes" options={{ headerShown: false, presentation: 'card' }} />
+        <Stack.Screen
+          name="produto-modal"
+          options={{ headerShown: false, presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="notifications"
+          options={{ headerShown: false, presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="call"
+          options={{ headerShown: false, presentation: 'fullScreenModal' }}
+        />
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        <Stack.Screen name="(delivery)" options={{ headerShown: false }} />
+        <Stack.Screen name="(restaurant)" options={{ headerShown: false }} />
       </Stack>
     </NavigationThemeProvider>
   );

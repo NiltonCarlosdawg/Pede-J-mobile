@@ -3,9 +3,9 @@ import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Header } from '../../src/components/ui/Header';
 import { useTheme } from '../../src/hooks/useTheme';
-import { useMemo, useState } from 'react';
-import { useAppSelector } from '../../src/store';
-import { selectOrders, Order } from '../../src/store/ordersSlice';
+import { useMemo, useState, useEffect } from 'react';
+import { useAppDispatch, useAppSelector } from '../../src/store';
+import { selectOrders, loadOrders, remoteToSnapshot, Order } from '../../src/store/ordersSlice';
 import { spacing, formatPrice } from '../../src/theme';
 import { shadowStyle } from '../../src/utils/shadow';
 import { OrderSwitcher } from '../../src/features/tracking/OrderSwitcher';
@@ -15,13 +15,26 @@ import { TrackingMapSection } from '../../src/features/tracking/TrackingMapSecti
 import { TrackingSteps } from '../../src/features/tracking/TrackingSteps';
 import { STATUS_CONFIG } from '../../src/features/tracking/constants';
 import { useOrderTracking } from '../../src/features/tracking/useOrderTracking';
-import { useGetOrderByIdQuery } from '../../src/hooks/useApi';
+import { useGetOrderByIdQuery, useGetOrdersQuery } from '../../src/hooks/useApi';
 
 export default function TrackingScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const orders = useAppSelector(selectOrders);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+
+  // Hidrata a slice a partir da API: aberto "frio" (tab Acompanhar logo no
+  // arranque), sem isto um pedido pending aparecia como "Nenhum pedido".
+  const ordersQuery = useGetOrdersQuery({ limit: 100 });
+  const remoteSnapshot = useMemo(
+    () => (ordersQuery.data?.data ?? []).map(remoteToSnapshot),
+    [ordersQuery.data],
+  );
+  useEffect(() => {
+    if (!remoteSnapshot.length) return;
+    dispatch(loadOrders(remoteSnapshot));
+  }, [remoteSnapshot, dispatch]);
 
   const activeOrders = orders.filter((o) => o.status !== 'delivered' && o.status !== 'cancelled');
   const pastOrders = orders.filter((o) => o.status === 'delivered' || o.status === 'cancelled');
@@ -216,6 +229,7 @@ export default function TrackingScreen() {
           restaurantLocation={restaurantLocation}
           customerLocation={customerLocation}
           driverLocation={driverLocation}
+          hasRealLocation={hasRealLocation}
         />
 
         <View style={styles.content}>

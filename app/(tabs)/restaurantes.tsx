@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   ScrollView,
   StyleSheet,
@@ -17,6 +18,8 @@ import { Header } from '../../src/components/ui/Header';
 import { RestaurantCard } from '../../src/components/ui/RestaurantCard';
 import { loadFavoriteRestaurantIds, toggleFavoriteRestaurant } from '../../src/services/favorites';
 import { useGetRestaurantsQuery } from '../../src/hooks/useApi';
+import { useAppSelector } from '../../src/store';
+import { selectCartCount } from '../../src/store/cartSelectors';
 import { borderRadius, formatPrice, spacing } from '../../src/theme';
 import { useTheme } from '../../src/hooks/useTheme';
 import { Restaurant } from '../../src/types';
@@ -24,17 +27,16 @@ import { Restaurant } from '../../src/types';
 const FEATURED = {
   title: 'Hoje no mapa',
   subtitle: 'Restaurantes com entrega rápida, promoções e menu mais pedido.',
-  chips: ['Entrega grátis', 'Top avaliados', 'Aberto agora'],
 };
 
 export default function RestaurantesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
+  const cartCount = useAppSelector(selectCartCount);
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('Todos');
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [locationError, setLocationError] = useState<string | null>(null);
 
   // Request location permission on mount
   useEffect(() => {
@@ -43,11 +45,7 @@ export default function RestaurantesScreen() {
     (async () => {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
-        if (!mounted) return;
-        if (status !== 'granted') {
-          setLocationError('Permissão de localização negada');
-          return;
-        }
+        if (!mounted || status !== 'granted') return;
         const loc = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
         });
@@ -58,10 +56,8 @@ export default function RestaurantesScreen() {
           });
         }
       } catch (e) {
-        if (mounted) {
-          setLocationError('Erro ao obter localização');
-          console.error('Location error:', e);
-        }
+        // Sem localização a app continua normalmente (lista sem "Perto de mim").
+        console.warn('Location unavailable:', e);
       }
     })();
 
@@ -71,9 +67,12 @@ export default function RestaurantesScreen() {
   }, []);
 
   // Use lat/lng from location if available
-  const { data: restaurantsData, error: restaurantsError } = useGetRestaurantsQuery(
-    location ? { lat: location.lat, lng: location.lng } : undefined
-  );
+  const {
+    data: restaurantsData,
+    error: restaurantsError,
+    isLoading: loading,
+    refetch,
+  } = useGetRestaurantsQuery(location ? { lat: location.lat, lng: location.lng } : undefined);
 
   const restaurants = useMemo<Restaurant[]>(() => {
     if (!restaurantsData) return [];
@@ -113,6 +112,15 @@ export default function RestaurantesScreen() {
       if (r.cuisine) cuisineSet.add(r.cuisine);
     }
     return ['Todos', 'Perto de mim', 'Grátis', ...Array.from(cuisineSet)];
+  }, [restaurants]);
+
+  // Chips do destaque derivados dos dados reais (não são promessas fixas).
+  const featuredChips = useMemo(() => {
+    const chips: string[] = [];
+    if (restaurants.some((r) => r.deliveryFee === 0)) chips.push('Entrega grátis');
+    if (restaurants.some((r) => r.rating >= 4.5)) chips.push('Top avaliados');
+    if (restaurants.some((r) => r.isOpen)) chips.push('Aberto agora');
+    return chips;
   }, [restaurants]);
 
   const filteredRestaurants = useMemo(() => {
@@ -275,13 +283,26 @@ export default function RestaurantesScreen() {
           textAlign: 'center',
           color: colors.neutral[700],
         },
+        retryButton: {
+          marginTop: spacing.md,
+          minHeight: 44,
+          justifyContent: 'center',
+          paddingHorizontal: spacing.lg,
+          borderRadius: 999,
+          backgroundColor: colors.primary[500],
+        },
+        retryText: {
+          fontSize: 14,
+          fontWeight: '700',
+          color: colors.white,
+        },
       }),
     [colors],
   );
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <Header title="Restaurantes" />
+      <Header title="Restaurantes" showCart cartItems={cartCount} />
 
       <ScrollView showsVerticalScrollIndicator={false} style={styles.content}>
         <View style={styles.featuredCard}>
@@ -290,7 +311,7 @@ export default function RestaurantesScreen() {
           <Text style={styles.featuredSubtitle}>{FEATURED.subtitle}</Text>
 
           <View style={styles.featuredChips}>
-            {FEATURED.chips.map((chip) => (
+            {featuredChips.map((chip) => (
               <View key={chip} style={styles.featuredChip}>
                 <Text style={styles.featuredChipText}>{chip}</Text>
               </View>
@@ -302,10 +323,11 @@ export default function RestaurantesScreen() {
           <MaterialCommunityIcons name="magnify" size={24} color={colors.neutral[500]} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Buscar restaurantes ou pratos..."
+            placeholder="Pesquisar restaurantes ou pratos..."
             placeholderTextColor={colors.neutral[500]}
             value={query}
             onChangeText={setQuery}
+            accessibilityLabel="Pesquisar restaurantes ou pratos"
           />
         </View>
 
@@ -322,6 +344,9 @@ export default function RestaurantesScreen() {
                 key={filter}
                 style={[styles.filterChip, active && styles.filterChipActive]}
                 onPress={() => setActiveFilter(filter)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                aria-pressed={active}
               >
                 <Text style={[styles.filterText, active && styles.filterTextActive]}>{filter}</Text>
               </TouchableOpacity>
@@ -330,9 +355,19 @@ export default function RestaurantesScreen() {
         </ScrollView>
 
         <View style={styles.resultsHeader}>
-          <Text style={styles.resultsCount}>
-            {filteredRestaurants.length} restaurantes encontrados
-          </Text>
+          {loading ? (
+            <ActivityIndicator
+              size="small"
+              color={colors.primary[500]}
+              accessibilityLabel="A carregar restaurantes"
+            />
+          ) : (
+            <Text style={styles.resultsCount}>
+              {filteredRestaurants.length === 1
+                ? '1 restaurante encontrado'
+                : `${filteredRestaurants.length} restaurantes encontrados`}
+            </Text>
+          )}
         </View>
 
         <FlatList
@@ -354,17 +389,39 @@ export default function RestaurantesScreen() {
           )}
           scrollEnabled={false}
           ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <MaterialCommunityIcons
-                name="store-search-outline"
-                size={32}
-                color={colors.neutral[500]}
-              />
-              <Text style={styles.emptyTitle}>Nenhum restaurante encontrado</Text>
-              <Text style={styles.emptyText}>
-                Tenta outra palavra ou limpa os filtros para ver mais opções.
-              </Text>
-            </View>
+            loading ? null : restaurantsError ? (
+              <View style={styles.emptyState}>
+                <MaterialCommunityIcons
+                  name="cloud-alert"
+                  size={32}
+                  color={colors.neutral[500]}
+                />
+                <Text style={styles.emptyTitle}>Não foi possível carregar</Text>
+                <Text style={styles.emptyText}>
+                  Verifica a ligação à internet e tenta novamente.
+                </Text>
+                <TouchableOpacity
+                  style={styles.retryButton}
+                  onPress={() => refetch()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tentar carregar novamente"
+                >
+                  <Text style={styles.retryText}>Tentar de novo</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.emptyState}>
+                <MaterialCommunityIcons
+                  name="store-search-outline"
+                  size={32}
+                  color={colors.neutral[500]}
+                />
+                <Text style={styles.emptyTitle}>Nenhum restaurante encontrado</Text>
+                <Text style={styles.emptyText}>
+                  Tenta outra palavra ou limpa os filtros para ver mais opções.
+                </Text>
+              </View>
+            )
           }
         />
       </ScrollView>

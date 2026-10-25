@@ -159,7 +159,7 @@ export default function ProfileSelectScreen() {
             <MaterialCommunityIcons name="food-variant" size={48} color={colors.primary[500]} />
           </View>
           <Text style={styles.title}>Bem-vindo ao PedeJá</Text>
-          <Text style={styles.subtitle}>Escolha como deseja usar o aplicativo</Text>
+          <Text style={styles.subtitle}>Escolha como pretende usar a aplicação</Text>
         </View>
 
         {/* Cards de seleção */}

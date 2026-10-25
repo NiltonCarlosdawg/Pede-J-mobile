@@ -89,7 +89,11 @@ export const selectPromotions = (state: { promotions: PromotionsState }) =>
   state.promotions.promotions;
 
 export const selectActivePromotions = createSelector([selectPromotions], (promotions) =>
-  promotions.filter((p) => p.isActive && new Date(p.expiresAt) > new Date()),
+  // Sem expiresAt (API não informou) a promoção continua activa — só caímos
+  // fora quando há data e já passou.
+  promotions.filter(
+    (p) => p.isActive && (!p.expiresAt || new Date(p.expiresAt) > new Date()),
+  ),
 );
 
 export const selectAppliedCoupon = (state: { promotions: PromotionsState }) =>

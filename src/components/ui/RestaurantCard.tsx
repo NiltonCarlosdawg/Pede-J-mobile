@@ -48,13 +48,17 @@ export function RestaurantCard({
           backgroundColor: colors.surfaceContainerHighet,
         },
         image: { width: '100%', height: '100%', resizeMode: 'cover' },
+        imagePlaceholder: {
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
         favoriteBtn: {
           position: 'absolute',
           top: spacing.sm,
           right: spacing.sm,
-          width: 32,
-          height: 32,
-          borderRadius: 16,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           backgroundColor: 'rgba(255,255,255,0.8)',
           alignItems: 'center',
           justifyContent: 'center',
@@ -96,16 +100,28 @@ export function RestaurantCard({
   );
 
   return (
-    <TouchableOpacity onPress={onPress} style={styles.card}>
+    <TouchableOpacity
+      onPress={onPress}
+      style={styles.card}
+      accessibilityLabel={`Abrir ${title}`}
+    >
       <View style={styles.imageContainer}>
-        <Image
-          source={{
-            uri: image || 'https://images.unsplash.com/photo-1517248135467-4c7aad601933?w=400',
-          }}
-          style={styles.image}
-        />
+        {image ? (
+          <Image source={{ uri: image }} style={styles.image} />
+        ) : (
+          <View style={[styles.image, styles.imagePlaceholder]}>
+            <MaterialCommunityIcons name="store-outline" size={40} color={colors.neutral[400]} />
+          </View>
+        )}
         {favorite !== undefined && (
-          <TouchableOpacity style={styles.favoriteBtn} onPress={onFavoritePress}>
+          <TouchableOpacity
+            style={styles.favoriteBtn}
+            onPress={onFavoritePress}
+            accessibilityRole="button"
+            accessibilityLabel={
+              favorite ? `Remover ${title} dos favoritos` : `Adicionar ${title} aos favoritos`
+            }
+          >
             <MaterialCommunityIcons
               name={favorite ? 'heart' : 'heart-outline'}
               size={20}
@@ -119,7 +135,7 @@ export function RestaurantCard({
           <Text style={styles.title} numberOfLines={1}>
             {title}
           </Text>
-          {rating && (
+          {Boolean(rating) && (
             <View style={styles.ratingBadge}>
               <MaterialCommunityIcons name="star" size={14} color={colors.secondary[500]} />
               <Text style={styles.ratingText}>{rating}</Text>
@@ -128,8 +144,12 @@ export function RestaurantCard({
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.subtitle}>{subtitle}</Text>
-          <Text style={styles.dot}>•</Text>
-          {distance && <Text style={styles.subtitle}>{distance}</Text>}
+          {Boolean(distance) && (
+            <>
+              <Text style={styles.dot}>•</Text>
+              <Text style={styles.subtitle}>{distance}</Text>
+            </>
+          )}
         </View>
         <View style={styles.deliveryRow}>
           <View style={styles.deliveryInfo}>

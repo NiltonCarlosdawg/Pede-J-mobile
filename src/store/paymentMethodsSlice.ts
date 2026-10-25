@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
-import type { PaymentMethod, PaymentTransaction, MulticaixaExpressReference } from '../types';
+import type { PaymentMethod, PaymentMethodType, PaymentTransaction, MulticaixaExpressReference } from '../types';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 
 export const PAYMENT_METHODS_STORAGE_KEY = 'pedeja_payment_methods_v2';
@@ -13,16 +13,25 @@ export interface PaymentMethodsState {
 }
 
 const DEFAULT_PAYMENT_METHODS: PaymentMethod[] = [
-  { id: 'pm-paypay', type: 'paypay', label: 'PayPay', isDefault: true },
+  { id: 'pm-paypay', type: 'paypay', label: 'PayPay', isDefault: false },
   {
     id: 'pm-multicaixa',
     type: 'multicaixa_express',
     label: 'Multicaixa Express',
-    isDefault: false,
+    isDefault: true,
   },
   { id: 'pm-unitel', type: 'unitel_money', label: 'Unitel Money', isDefault: false },
   { id: 'pm-facipay', type: 'facipay', label: 'FaciPay', isDefault: false },
 ];
+
+/**
+ * O backend só processa Multicaixa Express (contrato actual). Os restantes
+ * métodos ficam visíveis mas marcados como "Em breve" — nunca selecionáveis.
+ */
+export const AVAILABLE_PAYMENT_METHOD_TYPES: PaymentMethodType[] = ['multicaixa_express'];
+
+export const isPaymentMethodAvailable = (method: Pick<PaymentMethod, 'type'>) =>
+  AVAILABLE_PAYMENT_METHOD_TYPES.includes(method.type);
 
 const initialState: PaymentMethodsState = {
   hydrated: false,
@@ -52,6 +61,8 @@ const paymentMethodsSlice = createSlice({
   initialState,
   reducers: {
     setDefaultPaymentMethod(state, action: PayloadAction<string>) {
+      const target = state.methods.find((m) => m.id === action.payload);
+      if (!target || !isPaymentMethodAvailable(target)) return;
       state.methods = state.methods.map((m) => ({
         ...m,
         isDefault: m.id === action.payload,
@@ -103,7 +114,17 @@ const paymentMethodsSlice = createSlice({
   extraReducers: (builder) => {
     builder.addCase(hydratePaymentMethods.fulfilled, (state, action) => {
       if (action.payload && action.payload.length > 0) {
-        state.methods = action.payload;
+        // Estado antigo persistia PayPay como predefinição; normaliza para um
+        // método realmente disponível (só se existir algum — uma lista só de
+        // "Em breve" mantém-se intacta).
+        const normalized = action.payload.map((m) => ({ ...m }));
+        const fallback = normalized.find((m) => isPaymentMethodAvailable(m));
+        if (fallback && !normalized.some((m) => m.isDefault && isPaymentMethodAvailable(m))) {
+          normalized.forEach((m) => {
+            m.isDefault = m === fallback;
+          });
+        }
+        state.methods = normalized;
       }
       state.hydrated = true;
     });

@@ -9,7 +9,7 @@ import { shadowStyle } from '../../utils/shadow';
 interface TrackingMapProps {
   restaurantLocation: Coordinates;
   customerLocation: Coordinates;
-  driverLocation: Coordinates;
+  driverLocation: Coordinates | null;
   route?: Coordinates[];
   showUserLocation?: boolean;
 }
@@ -25,9 +25,13 @@ export function TrackingMap({
   const latRange = customerLocation.latitude - restaurantLocation.latitude;
   const lonRange = customerLocation.longitude - restaurantLocation.longitude;
   const driverLatProgress =
-    latRange !== 0 ? (driverLocation.latitude - restaurantLocation.latitude) / latRange : 0;
+    driverLocation && latRange !== 0
+      ? (driverLocation.latitude - restaurantLocation.latitude) / latRange
+      : 0;
   const driverLonProgress =
-    lonRange !== 0 ? (driverLocation.longitude - restaurantLocation.longitude) / lonRange : 0;
+    driverLocation && lonRange !== 0
+      ? (driverLocation.longitude - restaurantLocation.longitude) / lonRange
+      : 0;
 
   return (
     <View style={styles.container}>
@@ -58,20 +62,22 @@ export function TrackingMap({
         </View>
 
         {/* Driver marker */}
-        <View
-          style={[
-            styles.webMarker,
-            {
-              left: `${25 + driverLatProgress * 40}%`,
-              top: `${20 + driverLonProgress * 55}%`,
-            },
-          ]}
-        >
-          <View style={[styles.webDriverMarker, { borderColor: colors.primary[500] }]}>
-            <MaterialCommunityIcons name="moped" size={14} color={colors.primary[500]} />
+        {driverLocation && (
+          <View
+            style={[
+              styles.webMarker,
+              {
+                left: `${25 + driverLatProgress * 40}%`,
+                top: `${20 + driverLonProgress * 55}%`,
+              },
+            ]}
+          >
+            <View style={[styles.webDriverMarker, { borderColor: colors.primary[500] }]}>
+              <MaterialCommunityIcons name="moped" size={14} color={colors.primary[500]} />
+            </View>
+            <Text style={styles.webMarkerLabel}>Entregador</Text>
           </View>
-          <Text style={styles.webMarkerLabel}>Entregador</Text>
-        </View>
+        )}
 
         {/* Web badge */}
         <View style={styles.webBadge}>
@@ -158,8 +164,9 @@ const styles = StyleSheet.create({
   },
   webBadge: {
     position: 'absolute',
-    bottom: 12,
-    right: 12,
+    // Acima da folha flutuante que cobre os ~23px inferiores do mapa.
+    bottom: 36,
+    left: 12,
     backgroundColor: 'rgba(0,0,0,0.6)',
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -172,7 +179,8 @@ const styles = StyleSheet.create({
   },
   myLocationButton: {
     position: 'absolute',
-    bottom: 16,
+    // Acima da folha flutuante que cobre os ~23px inferiores do mapa.
+    bottom: 36,
     right: 16,
     width: 48,
     height: 48,

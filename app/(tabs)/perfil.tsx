@@ -16,6 +16,7 @@ import { Header } from '../../src/components/ui/Header';
 import { ConfirmDialog } from '../../src/components/ui/ConfirmDialog';
 import { clearSession } from '../../src/store/authSlice';
 import { clearCart } from '../../src/store/cartSlice';
+import { selectCartCount } from '../../src/store/cartSelectors';
 import { useAppDispatch, useAppSelector } from '../../src/store';
 import { clearStoredSession } from '../../src/services/session';
 import { useLogoutMutation } from '../../src/hooks/useApi';
@@ -350,10 +351,17 @@ export default function PerfilScreen() {
   const profileEmail = user?.email ?? '';
   const profilePhone = user?.phone ?? '';
   const profileAvatar = user?.avatar ?? '';
+  const cartCount = useAppSelector(selectCartCount);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <Header title="Meu Perfil" showBack showAvatar={false} />
+      <Header
+        title="Meu Perfil"
+        showBack
+        showAvatar={false}
+        showCart
+        cartItems={cartCount}
+      />
 
       <ScrollView showsVerticalScrollIndicator={false} style={styles.content}>
         <View style={styles.profileCard}>
@@ -370,28 +378,11 @@ export default function PerfilScreen() {
                 },
               ]}
             />
-            <TouchableOpacity
-              style={[styles.editButton, isSmallScreen && { width: 28, height: 28 }]}
-            >
-              <MaterialCommunityIcons
-                name="pencil"
-                size={isSmallScreen ? 14 : 16}
-                color={colors.white}
-              />
-            </TouchableOpacity>
           </View>
           <Text style={[styles.profileName, isSmallScreen && { fontSize: 20 }]}>{profileName}</Text>
           <Text style={[styles.profileEmail, isSmallScreen && { fontSize: 12 }]}>
             {profileEmail}
           </Text>
-          <View style={styles.memberBadge}>
-            <MaterialCommunityIcons
-              name="star"
-              size={isSmallScreen ? 14 : 16}
-              color={colors.secondary[500]}
-            />
-            <Text style={[styles.memberText, isSmallScreen && { fontSize: 11 }]}>Membro Ouro</Text>
-          </View>
         </View>
 
         <View style={styles.settingsCard}>
@@ -399,25 +390,7 @@ export default function PerfilScreen() {
             CONFIGURAÇÕES DO APP
           </Text>
 
-          <TouchableOpacity style={styles.settingItem}>
-            <View style={[styles.settingIcon, isSmallScreen && { width: 36, height: 36 }]}>
-              <MaterialCommunityIcons
-                name="bell-outline"
-                size={isSmallScreen ? 20 : 24}
-                color={colors.primary[500]}
-              />
-            </View>
-            <Text style={[styles.settingText, isSmallScreen && { fontSize: 14 }]}>
-              Notificações
-            </Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={isSmallScreen ? 20 : 24}
-              color={colors.neutral[500]}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.settingItem}>
+          <View style={styles.settingItem}>
             <View style={[styles.settingIcon, isSmallScreen && { width: 36, height: 36 }]}>
               <MaterialCommunityIcons
                 name="translate"
@@ -427,7 +400,7 @@ export default function PerfilScreen() {
             </View>
             <Text style={[styles.settingText, isSmallScreen && { fontSize: 14 }]}>Idioma</Text>
             <Text style={[styles.settingValue, isSmallScreen && { fontSize: 12 }]}>Português</Text>
-          </TouchableOpacity>
+          </View>
 
           <View style={styles.settingItem}>
             <View style={[styles.settingIcon, isSmallScreen && { width: 36, height: 36 }]}>
@@ -460,13 +433,10 @@ export default function PerfilScreen() {
               <Text style={[styles.infoTitle, isSmallScreen && { fontSize: 14 }]}>
                 Informações Pessoais
               </Text>
-              <TouchableOpacity>
-                <Text style={styles.editText}>Editar</Text>
-              </TouchableOpacity>
             </View>
             <View style={styles.infoRow}>
               <Text style={[styles.infoLabel, isSmallScreen && { fontSize: 11 }]}>
-                Nome Completo
+                Nome completo
               </Text>
               <Text style={[styles.infoValue, isSmallScreen && { fontSize: 13 }]}>
                 {profileName}
@@ -474,10 +444,10 @@ export default function PerfilScreen() {
             </View>
             <View style={styles.infoRow}>
               <Text style={[styles.infoLabel, isSmallScreen && { fontSize: 11 }]}>
-                Numero de Telefone
+                Número de telefone
               </Text>
               <Text style={[styles.infoValue, isSmallScreen && { fontSize: 13 }]}>
-                {profilePhone || 'Nao informado'}
+                {profilePhone || 'Não informado'}
               </Text>
             </View>
           </View>
@@ -510,39 +480,13 @@ export default function PerfilScreen() {
         </TouchableOpacity>
 
         <View style={styles.supportSection}>
-          <Text style={[styles.sectionTitle, isSmallScreen && { fontSize: 11 }]}>
-            SUPORTE E LEGAL
-          </Text>
-
-          <TouchableOpacity style={styles.supportItem}>
-            <View style={[styles.supportIcon, isSmallScreen && { width: 36, height: 36 }]}>
-              <MaterialCommunityIcons
-                name="help-circle-outline"
-                size={isSmallScreen ? 18 : 24}
-                color={colors.neutral[500]}
-              />
-            </View>
-            <Text style={[styles.supportText, isSmallScreen && { fontSize: 14 }]}>
-              Central de Ajuda
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.supportItem}>
-            <View style={[styles.supportIcon, isSmallScreen && { width: 36, height: 36 }]}>
-              <MaterialCommunityIcons
-                name="file-document-outline"
-                size={isSmallScreen ? 18 : 24}
-                color={colors.neutral[500]}
-              />
-            </View>
-            <Text style={[styles.supportText, isSmallScreen && { fontSize: 14 }]}>
-              Termos de Serviço
-            </Text>
-          </TouchableOpacity>
+          <Text style={[styles.sectionTitle, isSmallScreen && { fontSize: 11 }]}>CONTA</Text>
 
           <TouchableOpacity
             style={[styles.supportItem, styles.logoutItem]}
             onPress={() => setShowLogoutConfirm(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Sair da conta"
           >
             <View style={[styles.logoutIcon, isSmallScreen && { width: 36, height: 36 }]}>
               <MaterialCommunityIcons
@@ -559,7 +503,7 @@ export default function PerfilScreen() {
       <ConfirmDialog
         visible={showLogoutConfirm}
         title="Sair da conta"
-        message="Tem certeza que deseja sair? Você precisará fazer login novamente para acessar o aplicativo."
+        message="Tem a certeza de que pretende sair? Terá de iniciar sessão novamente para aceder à aplicação."
         confirmText="Sair"
         cancelText="Cancelar"
         icon="logout-variant"

@@ -11,7 +11,7 @@ import { shadowStyle } from '../../utils/shadow';
 interface TrackingMapProps {
   restaurantLocation: Coordinates;
   customerLocation: Coordinates;
-  driverLocation: Coordinates;
+  driverLocation: Coordinates | null;
   showUserLocation?: boolean;
 }
 
@@ -29,7 +29,9 @@ export function TrackingMap({
   // Região derivada dos marcadores + localização do utilizador (mesmo cálculo que o
   // efeito de ajuste fazia): derivar em render evita setState síncrono no efeito.
   const region = useMemo(() => {
-    const locations = [restaurantLocation, customerLocation, driverLocation];
+    const locations = [restaurantLocation, customerLocation, driverLocation].filter(
+      (l): l is Coordinates => l != null,
+    );
     if (userLocation) locations.push(userLocation);
 
     const latitudes = locations.map((l) => l.latitude);
@@ -154,11 +156,13 @@ export function TrackingMap({
         </Marker>
 
         {/* Driver marker */}
-        <Marker coordinate={driverLocation} title="Entregador">
-          <View style={[styles.driverMarker, { borderColor: colors.primary[500] }]}>
-            <MaterialCommunityIcons name="moped" size={16} color={colors.primary[500]} />
-          </View>
-        </Marker>
+        {driverLocation && (
+          <Marker coordinate={driverLocation} title="Entregador">
+            <View style={[styles.driverMarker, { borderColor: colors.primary[500] }]}>
+              <MaterialCommunityIcons name="moped" size={16} color={colors.primary[500]} />
+            </View>
+          </Marker>
+        )}
       </MapView>
 
       {/* My Location button */}
@@ -220,7 +224,8 @@ const styles = StyleSheet.create({
   },
   myLocationButton: {
     position: 'absolute',
-    bottom: 16,
+    // Acima da folha flutuante que cobre os ~23px inferiores do mapa.
+    bottom: 36,
     right: 16,
     width: 48,
     height: 48,

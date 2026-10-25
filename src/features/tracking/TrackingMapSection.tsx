@@ -10,6 +10,8 @@ interface TrackingMapSectionProps {
   restaurantLocation: Coordinates | null;
   customerLocation: Coordinates | null;
   driverLocation: Coordinates | null;
+  /** Só desenha o marcador do entregador com posição real (não com a origem como fallback). */
+  hasRealLocation: boolean;
 }
 
 export function TrackingMapSection({
@@ -17,6 +19,7 @@ export function TrackingMapSection({
   restaurantLocation,
   customerLocation,
   driverLocation,
+  hasRealLocation,
 }: TrackingMapSectionProps) {
   const { colors } = useTheme();
 
@@ -33,17 +36,14 @@ export function TrackingMapSection({
 
   return (
     <View style={styles.mapContainer}>
-      {hasRoute && driverLocation ? (
+      {hasRoute ? (
         <TrackingMap
           restaurantLocation={restaurantLocation!}
           customerLocation={customerLocation!}
-          driverLocation={driverLocation}
-        />
-      ) : hasRoute ? (
-        <TrackingMap
-          restaurantLocation={restaurantLocation!}
-          customerLocation={customerLocation!}
-          driverLocation={restaurantLocation!}
+          // Sem posição real do entregador o marcador não é desenhado: o
+          // fallback da rota usa a origem e empilhava "Entregador" sobre
+          // "Restaurante".
+          driverLocation={hasRealLocation ? driverLocation : null}
         />
       ) : (
         <View
@@ -57,8 +57,7 @@ export function TrackingMapSection({
         >
           <MaterialCommunityIcons name="map-marker-off" size={32} color={colors.neutral[400]} />
           <Text style={{ color: colors.neutral[500], textAlign: 'center', paddingHorizontal: 24 }}>
-            Rota indisponível — aguardando dados reais do restaurante e cliente no banco
-            (origem/destino).
+            Rota indisponível — ainda sem dados de localização do restaurante e do cliente.
           </Text>
         </View>
       )}

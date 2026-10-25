@@ -3,7 +3,7 @@ import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 import { notifyDriverOnTheWay, notifyOrderDelivered } from '../services/notifications';
 import { playStatusChange } from '../utils/sounds';
 
-import type { PaymentMethodType } from '../types';
+import type { PaymentMethodType, Order as RemoteOrder } from '../types';
 
 export interface OrderItem {
   id: string;
@@ -190,6 +190,39 @@ export const ordersReducer = ordersSlice.reducer;
 export const selectOrders = (state: { orders: OrdersState }) => state.orders.orders;
 export const selectCurrentOrder = (state: { orders: OrdersState }) => state.orders.currentOrder;
 export const selectOrdersCount = (state: { orders: OrdersState }) => state.orders.orders.length;
+
+/** Pedido da API → snapshot local da slice (items com title/price plano). */
+export function remoteToSnapshot(order: RemoteOrder): Order {
+  const discount = Math.max(
+    0,
+    Number(order.subtotal) + Number(order.deliveryFee) - Number(order.total),
+  );
+  return {
+    id: order.id,
+    status: order.status,
+    createdAt: order.createdAt,
+    subtotal: Number(order.subtotal),
+    deliveryFee: Number(order.deliveryFee),
+    total: Number(order.total),
+    discount,
+    items: (order.items ?? []).map((item) => ({
+      id: item.id,
+      title: item.product?.name ?? 'Item',
+      quantity: item.quantity,
+      price: Number(item.product?.price ?? 0),
+    })),
+    address: {
+      id: order.address?.id ?? '',
+      label: order.address?.label ?? '',
+      address: order.address?.address ?? '',
+      neighborhood: order.address?.neighborhood ?? '',
+      city: order.address?.city ?? '',
+    },
+    // Sem pagamento no pedido remoto: o cobro acontece por pushes MCX.
+    // A slice exige o campo; tm o placeholder correcto por plataforma.
+    payment: { id: order.paymentId ?? '', type: 'multicaixa_express', label: 'Multicaixa Express' },
+  };
+}
 
 // Async thunks with notifications
 export const setOrderDelivering = createAsyncThunk(

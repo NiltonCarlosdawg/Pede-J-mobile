@@ -131,7 +131,7 @@ export function SelectedOrderCard({
               ? 'Entregador a caminho'
               : order.status === 'ready'
                 ? 'Pronto para entrega'
-                : 'Preparando seu pedido'}
+                : 'Preparando o seu pedido'}
         </Text>
         <Text style={styles.arrivalRange}>
           {order.status === 'delivering' ? (

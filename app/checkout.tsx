@@ -40,7 +40,7 @@ import {
 } from '../src/store/cartSelectors';
 import { clearCart } from '../src/store/cartSlice';
 import { addOrder, type Order as OrderSnapshot } from '../src/store/ordersSlice';
-import { selectPaymentMethods } from '../src/store/paymentMethodsSlice';
+import { selectPaymentMethods, isPaymentMethodAvailable } from '../src/store/paymentMethodsSlice';
 import { useGetAddressesQuery, useValidateCouponMutation, useGetRestaurantByIdQuery, useGetDeliveryZoneLookupQuery, useGetProfileQuery } from '../src/hooks/useApi';
 import { formatPrice, spacing, typography } from '../src/theme';
 import type { Address, PaymentMethod } from '../src/types';
@@ -151,10 +151,12 @@ export default function CheckoutScreen() {
 
   useEffect(() => {
     if (!paymentMethods.length) return;
-    const preferred = paymentMethods.find((p) => p.isDefault)?.id ?? paymentMethods[0]?.id ?? '';
+    const available = paymentMethods.filter((p) => isPaymentMethodAvailable(p));
+    const preferred =
+      available.find((p) => p.isDefault)?.id ?? available[0]?.id ?? '';
     // eslint-disable-next-line react-hooks/set-state-in-effect -- escolhe o pagamento preferido quando a lista da API carrega
     setSelectedPayment((prev) => {
-      if (prev && paymentMethods.some((p) => p.id === prev)) return prev;
+      if (prev && available.some((p) => p.id === prev)) return prev;
       return preferred;
     });
   }, [paymentMethods]);
@@ -415,6 +417,7 @@ export default function CheckoutScreen() {
   const total = subtotal + (deliveryFee ?? 0) - discount;
 
   function paymentSubtitle(method: PaymentMethod) {
+    if (!isPaymentMethodAvailable(method)) return 'Em breve';
     const descriptions: Record<string, string> = {
       paypay: 'Carteira digital BFA - Confirmação com PIN',
       multicaixa_express: 'Referência para pagamento em ATM',
@@ -502,8 +505,9 @@ export default function CheckoutScreen() {
           quantity: item.quantity,
         })),
         addressId: currentAddress.id,
-        paymentMethod: `${currentPayment.type}:${currentPayment.label}`,
-        ...(appliedCoupon ? { cupomAplicado: appliedCoupon.code } : {}),
+        // Contrato do backend (CreateOrderDto): cupom por `cupomCodigo`, sem
+        // campo paymentMethod — o pagamento acontece nos pushes MCX depois.
+        ...(appliedCoupon ? { cupomCodigo: appliedCoupon.code } : {}),
         // Telefone dos pushes MCX (só produtos+entrega, sem taxas). Sem
         // telefone, o push fica por gerar até o cliente o indicar.
         ...(currentPayment.type === 'multicaixa_express' && paymentPhone.length === 9
@@ -622,10 +626,10 @@ export default function CheckoutScreen() {
               ) : null}
 
               <View style={styles.heroCard}>
-                <Text style={styles.kicker}>Finalize sua compra</Text>
+                <Text style={styles.kicker}>Finalize a sua compra</Text>
                 <Text style={styles.title}>Revise e confirme</Text>
                 <Text style={styles.subtitle}>
-                  Verifique seus itens, endereço e método de pagamento.
+                  Verifique os seus itens, o endereço e o método de pagamento.
                 </Text>
               </View>
 
@@ -637,16 +641,15 @@ export default function CheckoutScreen() {
                     hitSlop={ROW_HIT_SLOP}
                     disabled={confirming}
                   >
-                    <Text style={styles.sectionAction}>Gerenciar</Text>
+                    <Text style={styles.sectionAction}>Gerir</Text>
                   </TouchableOpacity>
                 </View>
                 {addressesLoading ? (
-                  <Text style={styles.loadingHint}>A carregar endereços da API…</Text>
+                  <Text style={styles.loadingHint}>A carregar endereços…</Text>
                 ) : addresses.length === 0 ? (
                   <View style={{ gap: spacing.sm }}>
                     <Text style={{ ...typography.bodySm, color: colors.neutral[600] }}>
-                      Nenhum endereço cadastrado. Adicione um endereço real para prosseguir (dados
-                      do banco, sem fallback).
+                      Ainda não tem endereços guardados. Adicione um para prosseguir.
                     </Text>
                     <Button
                       title="Adicionar endereço"
@@ -698,7 +701,7 @@ export default function CheckoutScreen() {
                     }}
                   >
                     <Text style={{ ...typography.bodySm, color: colors.error, flex: 1 }}>
-                      Falha ao carregar endereços da API.
+                      Falha ao carregar os seus endereços.
                     </Text>
                     <TouchableOpacity onPress={() => refetchAddresses()}>
                       <Text style={{ color: colors.primary[500], fontWeight: '700' }}>
@@ -734,7 +737,7 @@ export default function CheckoutScreen() {
                     hitSlop={ROW_HIT_SLOP}
                     disabled={confirming}
                   >
-                    <Text style={styles.sectionAction}>Gerenciar</Text>
+                    <Text style={styles.sectionAction}>Gerir</Text>
                   </TouchableOpacity>
                 </View>
                 {paymentMethods.length === 0 ? (
@@ -745,34 +748,42 @@ export default function CheckoutScreen() {
                   />
                 ) : (
                   <View style={styles.paymentOptions}>
-                    {paymentMethods.map((method) => (
-                      <Pressable
-                        key={method.id}
-                        hitSlop={ROW_HIT_SLOP}
-                        disabled={confirming}
-                        onPress={() => setSelectedPayment(method.id)}
-                        style={[
-                          styles.paymentItem,
-                          selectedPayment === method.id && styles.paymentItemSelected,
-                        ]}
-                      >
-                        <MaterialCommunityIcons
-                          name={
-                            selectedPayment === method.id ? 'radiobox-marked' : 'radiobox-blank'
+                    {paymentMethods.map((method) => {
+                      const available = isPaymentMethodAvailable(method);
+                      const isSelected = available && selectedPayment === method.id;
+                      return (
+                        <Pressable
+                          key={method.id}
+                          hitSlop={ROW_HIT_SLOP}
+                          disabled={confirming || !available}
+                          onPress={() => setSelectedPayment(method.id)}
+                          accessibilityRole="radio"
+                          aria-checked={isSelected}
+                          accessibilityLabel={
+                            available ? method.label : `${method.label} — em breve`
                           }
-                          size={22}
-                          color={
-                            selectedPayment === method.id
-                              ? colors.primary[500]
-                              : colors.neutral[300]
-                          }
-                        />
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.paymentLabel}>{method.label}</Text>
-                          <Text style={styles.paymentSubtitle}>{paymentSubtitle(method)}</Text>
-                        </View>
-                      </Pressable>
-                    ))}
+                          style={[
+                            styles.paymentItem,
+                            isSelected && styles.paymentItemSelected,
+                            !available && { opacity: 0.55 },
+                          ]}
+                        >
+                          <MaterialCommunityIcons
+                            name={isSelected ? 'radiobox-marked' : 'radiobox-blank'}
+                            size={22}
+                            color={
+                              isSelected ? colors.primary[500] : colors.neutral[300]
+                            }
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.paymentLabel}>{method.label}</Text>
+                            <Text style={styles.paymentSubtitle}>
+                              {paymentSubtitle(method)}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
                     {currentPayment?.type === 'multicaixa_express' ? (
                       <View style={{ marginTop: spacing.sm, gap: 4 }}>
                         <Text style={{ ...typography.labelLg, color: colors.neutral[700] }}>

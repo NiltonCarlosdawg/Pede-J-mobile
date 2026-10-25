@@ -8,7 +8,11 @@ import { Header } from '../src/components/ui/Header';
 import { spacing, typography } from '../src/theme';
 import { useTheme } from '../src/hooks/useTheme';
 import { useAppDispatch, useAppSelector } from '../src/store';
-import { selectPaymentMethods, setDefaultPaymentMethod } from '../src/store/paymentMethodsSlice';
+import {
+  selectPaymentMethods,
+  setDefaultPaymentMethod,
+  isPaymentMethodAvailable,
+} from '../src/store/paymentMethodsSlice';
 import type { PaymentMethod, PaymentMethodType } from '../src/types';
 
 const METHOD_ICONS: Record<PaymentMethodType, string> = {
@@ -148,15 +152,25 @@ export default function PaymentMethodsScreen() {
   };
 
   const renderMethod = ({ item }: { item: PaymentMethod }) => {
-    const isSelected = item.isDefault;
+    const available = isPaymentMethodAvailable(item);
+    const isSelected = available && item.isDefault;
     const icon = METHOD_ICONS[item.type] as any;
     const label = METHOD_LABELS[item.type] || item.label;
 
     return (
       <TouchableOpacity
-        style={[styles.methodItem, isSelected && styles.methodItemSelected]}
-        onPress={() => handleSelectMethod(item.id)}
+        style={[
+          styles.methodItem,
+          isSelected && styles.methodItemSelected,
+          !available && { opacity: 0.6 },
+        ]}
+        onPress={available ? () => handleSelectMethod(item.id) : undefined}
+        disabled={!available}
         activeOpacity={0.7}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: isSelected, disabled: !available }}
+        aria-checked={isSelected}
+        accessibilityLabel={available ? label : `${label} — em breve`}
       >
         <View style={[styles.iconContainer, isSelected && styles.iconContainerSelected]}>
           <MaterialCommunityIcons
@@ -168,7 +182,9 @@ export default function PaymentMethodsScreen() {
 
         <View style={styles.methodDetails}>
           <Text style={styles.methodName}>{label}</Text>
-          <Text style={styles.methodDescription}>Pagamento digital</Text>
+          <Text style={styles.methodDescription}>
+            {available ? 'Pagamento digital' : 'Em breve'}
+          </Text>
         </View>
 
         {isSelected && (
@@ -192,8 +208,8 @@ export default function PaymentMethodsScreen() {
         <View style={styles.infoCard}>
           <MaterialCommunityIcons name="information" size={20} color={colors.primary[500]} />
           <Text style={styles.infoText}>
-            Escolha sua carteira digital preferida. Todas as opções são seguras e disponíveis em
-            Angola.
+            Pague com Multicaixa Express, com confirmação na aplicação do seu banco. As restantes
+            carteiras ficam disponíveis em breve.
           </Text>
         </View>
 

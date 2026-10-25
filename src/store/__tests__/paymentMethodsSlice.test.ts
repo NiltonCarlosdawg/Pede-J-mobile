@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configureStore } from '@reduxjs/toolkit';
 
+import type { PaymentMethodType } from '../../types';
 import {
   addMulticaixaReference,
   clearTransactions,
@@ -31,22 +32,35 @@ const initialState: PaymentMethodsState = {
   transactions: [],
 };
 
-const method = (id: string, isDefault = false) => ({
+const method = (id: string, isDefault = false, type: PaymentMethodType = 'paypay') => ({
   id,
-  type: 'paypay' as const,
+  type,
   label: id.toUpperCase(),
   isDefault,
 });
 
 describe('paymentMethodsSlice reducers', () => {
-  it('setDefaultPaymentMethod marca apenas o método escolhido', () => {
+  it('setDefaultPaymentMethod marca apenas o método escolhido (disponível)', () => {
     const start = paymentMethodsReducer(
       initialState,
-      replacePaymentMethods([method('a', true), method('b'), method('c')]),
+      replacePaymentMethods([
+        method('a', true),
+        method('b'),
+        method('c', false, 'multicaixa_express'),
+      ]),
     );
     const state = paymentMethodsReducer(start, setDefaultPaymentMethod('c'));
     expect(state.methods.find((m) => m.isDefault)?.id).toBe('c');
     expect(state.methods.filter((m) => m.isDefault)).toHaveLength(1);
+  });
+
+  it('setDefaultPaymentMethod ignora métodos indisponíveis ("Em breve")', () => {
+    const start = paymentMethodsReducer(
+      initialState,
+      replacePaymentMethods([method('a', true), method('b')]),
+    );
+    const state = paymentMethodsReducer(start, setDefaultPaymentMethod('b'));
+    expect(state.methods.find((m) => m.isDefault)?.id).toBe('a');
   });
 
   it('replacePaymentMethods substitui a lista inteira', () => {

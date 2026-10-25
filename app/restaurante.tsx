@@ -27,6 +27,7 @@ type MenuItem = {
   title: string;
   description: string;
   price: string;
+  priceValue: number;
   image: string;
   badge?: string;
   isFeatured?: boolean;
@@ -47,7 +48,7 @@ function parsePrice(value: number | string): number {
 }
 
 function formatDeliveryFee(fee: number): string {
-  return fee === 0 ? 'Grátis' : `Kz ${fee.toLocaleString('pt-BR')}`;
+  return fee === 0 ? 'Grátis' : formatPrice(fee);
 }
 
 export default function RestaurantScreen() {
@@ -55,10 +56,30 @@ export default function RestaurantScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const flatListRef = useRef<FlatList>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'menu' | 'avaliacoes' | 'info'>('menu');
+  const tabsOffsetRef = useRef(0);
   const dispatch = useAppDispatch();
   const cartCount = useAppSelector(selectCartCount);
   const cartSubtotal = useAppSelector(selectCartSubtotal);
   const { colors } = useTheme();
+
+  /** Tabs reais: rolam o ecrã para a secção (antes eram só decorativas). */
+  const handleTab = useCallback(
+    (tab: 'menu' | 'avaliacoes' | 'info') => {
+      setActiveTab(tab);
+      if (tab === 'info') {
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      } else if (tab === 'menu') {
+        flatListRef.current?.scrollToOffset({
+          offset: Math.max(tabsOffsetRef.current, 320),
+          animated: true,
+        });
+      } else {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }
+    },
+    [],
+  );
 
   const {
     data: restaurant,
@@ -110,23 +131,28 @@ export default function RestaurantScreen() {
     const normalizedQuery = searchQuery.trim().toLowerCase();
     return products
       .filter((p) => {
-        if (!p.isAvailable) return false;
+        // Esgotados ficam visíveis (dimmed, sem add) — escondê-los parecia
+        // falha de dados.
         if (!normalizedQuery) return true;
         return (
           p.name.toLowerCase().includes(normalizedQuery) ||
           p.description.toLowerCase().includes(normalizedQuery)
         );
       })
-      .map((p): MenuItem => ({
-        id: p.id,
-        title: p.name,
-        description: p.description,
-        price: typeof p.price === 'number' ? formatPrice(p.price) : String(p.price),
-        image: p.image,
-        isFeatured: p.isFeatured,
-        isAvailable: p.isAvailable,
-        section: p.isFeatured ? 'featured' : p.category,
-      }));
+      .map((p): MenuItem => {
+        const priceValue = parsePrice(p.price);
+        return {
+          id: p.id,
+          title: p.name,
+          description: p.description,
+          price: formatPrice(priceValue),
+          priceValue,
+          image: p.image,
+          isFeatured: p.isFeatured,
+          isAvailable: p.isAvailable,
+          section: p.isFeatured ? 'featured' : p.category,
+        };
+      });
   }, [products, searchQuery]);
 
   const handleSearch = useCallback(() => {
@@ -135,27 +161,31 @@ export default function RestaurantScreen() {
 
   const handleAddToCart = useCallback(
     (product: MenuItem) => {
+      if (product.isAvailable === false) return;
       dispatch(
         addItem({
           id: product.id,
           title: product.title,
-          price: parsePrice(product.price),
+          price: product.priceValue,
           image: product.image,
+          restaurantId: restaurant?.id,
         }),
       );
     },
-    [dispatch],
+    [dispatch, restaurant],
   );
 
   const handleProductPress = useCallback(
     (product: MenuItem) => {
+      if (product.isAvailable === false) return;
       router.push({
         pathname: '/produto-modal',
         params: {
           id: product.id,
           name: product.title,
-          price: parsePrice(product.price).toString(),
+          price: product.priceValue.toString(),
           image: product.image,
+          restaurantId: restaurant?.id ?? '',
           restaurant: restaurant?.name ?? '',
           rating: restaurant ? restaurant.rating.toFixed(1) : '0.0',
           description: product.description,
@@ -171,7 +201,7 @@ export default function RestaurantScreen() {
         container: {
           flex: 1,
           backgroundColor: colors.background,
-          paddingBottom: 96,
+          paddingBottom: cartCount > 0 ? 96 : 0,
         },
         loadingContainer: {
           flex: 1,
@@ -209,9 +239,9 @@ export default function RestaurantScreen() {
           justifyContent: 'space-between',
         },
         actionButton: {
-          width: 40,
-          height: 40,
-          borderRadius: 20,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           backgroundColor: 'rgba(255,255,255,0.92)',
           alignItems: 'center',
           justifyContent: 'center',
@@ -325,8 +355,11 @@ export default function RestaurantScreen() {
           borderBottomWidth: 1,
           borderBottomColor: colors.surfaceVariant,
           paddingHorizontal: 16,
+          gap: 4,
         },
         activeTab: {
+          flex: 1,
+          alignItems: 'center',
           paddingVertical: 16,
           borderBottomWidth: 3,
           borderBottomColor: colors.primary[500],
@@ -336,6 +369,8 @@ export default function RestaurantScreen() {
           color: colors.primary[500],
         },
         inactiveTab: {
+          flex: 1,
+          alignItems: 'center',
           paddingVertical: 16,
           borderBottomWidth: 3,
           borderBottomColor: 'transparent',
@@ -426,7 +461,7 @@ export default function RestaurantScreen() {
         },
         cartTotal: {
           ...typography.h3,
-          color: colors.secondary[500],
+          color: colors.surface,
         },
         ratingSummary: {
           alignItems: 'center',
@@ -447,7 +482,7 @@ export default function RestaurantScreen() {
           color: colors.neutral[500],
         },
       }),
-    [colors],
+    [colors, cartCount],
   );
 
   const reviewsComponent = useMemo(() => {
@@ -462,7 +497,14 @@ export default function RestaurantScreen() {
             {[1, 2, 3, 4, 5].map((star) => (
               <MaterialCommunityIcons
                 key={star}
-                name={star <= Math.round(restaurant.rating) ? 'star' : 'star-outline'}
+                name={
+                  star <= Math.floor(restaurant.rating)
+                    ? 'star'
+                    : star === Math.floor(restaurant.rating) + 1 &&
+                        restaurant.rating % 1 >= 0.25
+                      ? 'star-half-full'
+                      : 'star-outline'
+                }
                 size={20}
                 color={colors.secondary[500]}
               />
@@ -483,15 +525,27 @@ export default function RestaurantScreen() {
           <Image source={{ uri: restaurant.image }} style={styles.heroImage} />
 
           <View style={styles.topActions}>
-            <TouchableOpacity style={styles.actionButton} onPress={() => router.back()}>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar"
+            >
               <MaterialCommunityIcons name="arrow-left" size={24} color={colors.onSurface} />
             </TouchableOpacity>
             <View style={styles.rightActions}>
-              <TouchableOpacity style={styles.actionButton} onPress={handleSearch}>
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={handleSearch}
+                accessibilityRole="button"
+                accessibilityLabel="Pesquisar no menu"
+              >
                 <MaterialCommunityIcons name="magnify" size={24} color={colors.onSurface} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.actionButton}
+                accessibilityRole="button"
+                accessibilityLabel="Partilhar restaurante"
                 onPress={async () => {
                   try {
                     await Share.share({
@@ -528,7 +582,9 @@ export default function RestaurantScreen() {
         </View>
 
         <View style={styles.infoSection}>
-          <Text style={styles.restaurantName}>{restaurant.name}</Text>
+          <Text style={styles.restaurantName} numberOfLines={2}>
+            {restaurant.name}
+          </Text>
           <Text style={styles.restaurantCuisine}>{restaurant.cuisine}</Text>
 
           <View style={styles.infoRow}>
@@ -558,7 +614,8 @@ export default function RestaurantScreen() {
             )}
           </View>
 
-          <TouchableOpacity style={styles.searchBar} onPress={handleSearch}>
+          {/* Contentor do campo (o botão lupa do hero já faz scroll até aqui) */}
+          <View style={styles.searchBar}>
             <MaterialCommunityIcons name="magnify" size={20} color={colors.neutral[500]} />
             <TextInput
               style={styles.searchInput}
@@ -566,24 +623,60 @@ export default function RestaurantScreen() {
               placeholderTextColor={colors.neutral[500]}
               value={searchQuery}
               onChangeText={setSearchQuery}
+              accessibilityLabel="Pesquisar no menu deste restaurante"
             />
-          </TouchableOpacity>
+          </View>
         </View>
 
-        <View style={styles.tabs}>
-          <TouchableOpacity style={styles.activeTab}>
-            <Text style={styles.activeTabText}>Menu</Text>
+        <View
+          style={styles.tabs}
+          onLayout={(e) => {
+            tabsOffsetRef.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <TouchableOpacity
+            style={activeTab === 'menu' ? styles.activeTab : styles.inactiveTab}
+            onPress={() => handleTab('menu')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'menu' }}
+            aria-selected={activeTab === 'menu'}
+          >
+            <Text
+              style={activeTab === 'menu' ? styles.activeTabText : styles.inactiveTabText}
+            >
+              Menu
+            </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.inactiveTab}>
-            <Text style={styles.inactiveTabText}>Avaliações</Text>
+          <TouchableOpacity
+            style={activeTab === 'avaliacoes' ? styles.activeTab : styles.inactiveTab}
+            onPress={() => handleTab('avaliacoes')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'avaliacoes' }}
+            aria-selected={activeTab === 'avaliacoes'}
+          >
+            <Text
+              style={
+                activeTab === 'avaliacoes' ? styles.activeTabText : styles.inactiveTabText
+              }
+            >
+              Avaliações
+            </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.inactiveTab}>
-            <Text style={styles.inactiveTabText}>Info</Text>
+          <TouchableOpacity
+            style={activeTab === 'info' ? styles.activeTab : styles.inactiveTab}
+            onPress={() => handleTab('info')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'info' }}
+            aria-selected={activeTab === 'info'}
+          >
+            <Text style={activeTab === 'info' ? styles.activeTabText : styles.inactiveTabText}>
+              Info
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
     );
-  }, [restaurant, styles, colors, searchQuery, handleSearch, router]);
+  }, [restaurant, styles, colors, searchQuery, handleSearch, router, activeTab, handleTab]);
 
   const flatMenuData = useMemo(() => {
     type FlatItem =
@@ -700,15 +793,22 @@ export default function RestaurantScreen() {
         removeClippedSubviews={true}
       />
 
-      <View style={styles.cartBar}>
-        <TouchableOpacity style={styles.cartButton} onPress={() => router.push('/checkout')}>
-          <View style={styles.cartCount}>
-            <Text style={styles.cartCountText}>{cartCount}</Text>
-          </View>
-          <Text style={styles.cartButtonText}>Ir para checkout</Text>
-          <Text style={styles.cartTotal}>{formatPrice(cartSubtotal)}</Text>
-        </TouchableOpacity>
-      </View>
+      {cartCount > 0 && (
+        <View style={styles.cartBar}>
+          <TouchableOpacity
+            style={styles.cartButton}
+            onPress={() => router.push('/checkout')}
+            accessibilityRole="button"
+            accessibilityLabel={`Ir para checkout, ${cartCount} itens, ${formatPrice(cartSubtotal)}`}
+          >
+            <View style={styles.cartCount}>
+              <Text style={styles.cartCountText}>{cartCount}</Text>
+            </View>
+            <Text style={styles.cartButtonText}>Ir para checkout</Text>
+            <Text style={styles.cartTotal}>{formatPrice(cartSubtotal)}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }
