@@ -110,6 +110,9 @@ export default function LoginScreen() {
           fontWeight: '600',
           textAlign: 'center',
         },
+        forgot: {
+          alignSelf: 'flex-end',
+        },
         footer: {
           flexDirection: 'row',
           justifyContent: 'center',
@@ -252,6 +255,15 @@ export default function LoginScreen() {
                 />
               </TouchableOpacity>
             </View>
+
+            <TouchableOpacity
+              onPress={() => router.push('/(auth)/forgot-password')}
+              style={styles.forgot}
+              hitSlop={14}
+              accessibilityRole="link"
+            >
+              <Text style={styles.footerLink}>Esqueci-me da senha</Text>
+            </TouchableOpacity>
 
             {error && <Text style={styles.errorText}>{error}</Text>}
 

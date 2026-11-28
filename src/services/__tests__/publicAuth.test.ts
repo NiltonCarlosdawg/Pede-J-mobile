@@ -23,6 +23,19 @@ describe('isPublicAuthUrl', () => {
     expect(isPublicAuthUrl('/auth/me')).toBe(false);
   });
 
+  it('classifica a recuperação de password como pública', () => {
+    expect(isPublicAuthUrl('/auth/password/forgot')).toBe(true);
+    expect(isPublicAuthUrl('/auth/password/reset')).toBe(true);
+  });
+
+  it('classifica /auth/password/change como protegido', () => {
+    expect(isPublicAuthUrl('/auth/password/change')).toBe(false);
+  });
+
+  it('não aceita sufixos (/auth/refreshX)', () => {
+    expect(isPublicAuthUrl('/auth/refreshX')).toBe(false);
+  });
+
   it('classifica /orders como protegido', () => {
     expect(isPublicAuthUrl('/orders')).toBe(false);
   });

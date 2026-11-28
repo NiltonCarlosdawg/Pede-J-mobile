@@ -1,6 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Alert, Linking, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { LEGAL_URLS } from '../../services/config';
 import { requestLocationPermissions } from '../../services/location';
 import { safeGetItem, safeSetItem } from '../../utils/storage';
 import { LOCATION_SHARING_STORAGE_KEY } from '../../hooks/useDriverLocationPublisher';
@@ -14,6 +16,7 @@ interface SettingsSectionProps {
 
 export function SettingsSection({ onRequestLogout }: SettingsSectionProps) {
   const { colors } = useTheme();
+  const router = useRouter();
   const [toggleLocationSharing] = useToggleLocationSharingMutation();
   const [locationEnabled, setLocationEnabled] = useState(false);
 
@@ -130,12 +133,24 @@ export function SettingsSection({ onRequestLogout }: SettingsSectionProps) {
           thumbColor={colors.white}
         />
       </View>
-      <TouchableOpacity style={styles.menuItem}>
-        <MaterialCommunityIcons name="wallet-outline" size={22} color={colors.neutral[500]} />
-        <Text style={styles.menuText}>Método de pagamento</Text>
+      <TouchableOpacity
+        style={styles.menuItem}
+        onPress={() => router.push('/conta')}
+        accessibilityRole="button"
+      >
+        <MaterialCommunityIcons
+          name="shield-account-outline"
+          size={22}
+          color={colors.neutral[500]}
+        />
+        <Text style={styles.menuText}>Conta e segurança</Text>
         <MaterialCommunityIcons name="chevron-right" size={20} color={colors.neutral[300]} />
       </TouchableOpacity>
-      <TouchableOpacity style={styles.menuItem}>
+      <TouchableOpacity
+        style={styles.menuItem}
+        onPress={() => void Linking.openURL(LEGAL_URLS.support)}
+        accessibilityRole="link"
+      >
         <MaterialCommunityIcons name="help-circle-outline" size={22} color={colors.neutral[500]} />
         <Text style={styles.menuText}>Ajuda e Suporte</Text>
         <MaterialCommunityIcons name="chevron-right" size={20} color={colors.neutral[300]} />

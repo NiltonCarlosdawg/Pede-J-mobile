@@ -33,3 +33,11 @@ export function getApiUrl(): string {
 }
 
 export const API_URL = getApiUrl();
+
+// Site público (páginas legais). Configurável por ambiente.
+const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL || 'https://pedeja.ao').replace(/\/+$/, '');
+export const LEGAL_URLS = {
+  privacy: `${WEB_URL}/privacidade`,
+  terms: `${WEB_URL}/termos`,
+  support: `${WEB_URL}/#contacto`,
+} as const;

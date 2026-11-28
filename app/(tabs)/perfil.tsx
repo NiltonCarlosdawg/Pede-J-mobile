@@ -483,6 +483,24 @@ export default function PerfilScreen() {
           <Text style={[styles.sectionTitle, isSmallScreen && { fontSize: 11 }]}>CONTA</Text>
 
           <TouchableOpacity
+            style={styles.supportItem}
+            onPress={() => router.push('/conta')}
+            accessibilityRole="button"
+            accessibilityLabel="Conta e segurança"
+          >
+            <View style={[styles.supportIcon, isSmallScreen && { width: 36, height: 36 }]}>
+              <MaterialCommunityIcons
+                name="shield-account-outline"
+                size={isSmallScreen ? 18 : 22}
+                color={colors.neutral[700]}
+              />
+            </View>
+            <Text style={[styles.supportText, isSmallScreen && { fontSize: 14 }]}>
+              Conta e segurança
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.supportItem, styles.logoutItem]}
             onPress={() => setShowLogoutConfirm(true)}
             accessibilityRole="button"

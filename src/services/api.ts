@@ -11,9 +11,21 @@ const api: AxiosInstance = createAxios({
   timeout: 30000,
 });
 
+/** Mensagem da API (`{ message }`) ou o texto por omissão. */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  if (isAxiosError(error)) {
+    const message = (error.response?.data as { message?: unknown } | undefined)?.message;
+    if (typeof message === 'string' && message) return message;
+    if (Array.isArray(message) && typeof message[0] === 'string') return message[0];
+  }
+  return fallback;
+}
+
 type SessionRequest = InternalAxiosRequestConfig & { retried?: boolean; sessionUserId?: string };
+// Rotas de auth sem token. A âncora final impede que `/auth/refreshX` ou
+// `/auth/password/change` (protegida) passem por públicas.
 export const isPublicAuthUrl = (url?: string): boolean =>
-  /^\/auth\/(login|register|refresh)/.test(url ?? '');
+  /^\/auth\/(login|register|refresh|password\/forgot|password\/reset)(\?|$)/.test(url ?? '');
 
 api.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
@@ -118,6 +130,12 @@ export const authApi = {
       },
     ),
   refresh: (refreshToken: string) => api.post('/auth/refresh', { refreshToken }),
+  forgotPassword: (email: string) => api.post('/auth/password/forgot', { email }),
+  resetPassword: (data: { email: string; codigo: string; password: string }) =>
+    api.post('/auth/password/reset', data),
+  changePassword: (data: { passwordAtual: string; novaPassword: string }) =>
+    api.post<{ token: string; refreshToken: string }>('/auth/password/change', data),
+  deleteAccount: (password: string) => api.delete('/users/me', { data: { password } }),
 };
 
 export const restaurantApi = {

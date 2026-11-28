@@ -336,6 +336,7 @@ function RootLayoutNavContent() {
           options={{ headerShown: false, presentation: 'modal' }}
         />
         <Stack.Screen name="promocoes" options={{ headerShown: false, presentation: 'card' }} />
+        <Stack.Screen name="conta" options={{ headerShown: false, presentation: 'card' }} />
         <Stack.Screen
           name="produto-modal"
           options={{ headerShown: false, presentation: 'modal' }}
