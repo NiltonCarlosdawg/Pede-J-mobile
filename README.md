@@ -1,6 +1,6 @@
 # PedeJá — App Mobile
 
-Aplicação **mobile-first** do [PedeJá](https://github.com/MilvendasAO/backend-pedeja): pedidos de comida e entregas em Angola, com três perfis (cliente, entregador e restaurante) e chamadas de voz cliente ↔ entregador.
+Aplicação **mobile-first** do [PedeJá](https://github.com/MilvendasAO/backend-pedeja): pedidos de comida e entregas em Angola, para **clientes e entregadores**, com chamadas de voz cliente ↔ entregador. Os restaurantes operam no [painel web](../pedej-web).
 
 App **Expo (SDK 57) + React Native 0.86 + expo-router**, escrita em TypeScript. Comunica com a API PedeJá por REST (`/v1`), WebSocket (Socket.IO) e WebRTC (LiveKit).
 
@@ -62,6 +62,7 @@ Todas as variáveis são **públicas** (`EXPO_PUBLIC_*`) e ficam embutidas no bu
 | --- | --- |
 | `EXPO_PUBLIC_API_URL` | Base da API, com `/v1` (ex.: `http://192.168.1.10:3000/v1`) |
 | `EXPO_PUBLIC_SENTRY_DSN` | DSN do Sentry (vazio desliga o reporting) |
+| `EXPO_PUBLIC_WEB_URL` | Site público com `/privacidade` e `/termos` (por omissão `https://pedeja.ao`) |
 
 Regras aplicadas em `src/services/config.ts` (`validateApiUrl`):
 
@@ -78,10 +79,10 @@ No dispositivo físico usa-se o **IP da LAN** (`http://192.168.x.x:3000/v1`), nu
 ```
 app/                       # rotas (expo-router)
 ├── _layout.tsx            # Stack.Protected por role, SecureStore, notificações/VoIP
-├── (auth)/                # onboarding · login · registo · order-success
+├── (auth)/                # onboarding · login · registo (cliente/entregador) · recuperar senha
 ├── (tabs)/                # cliente: Home · Restaurantes · Acompanhar · Pedidos · Perfil
-├── (delivery)/            # entregador: dashboard · detalhe · histórico · ganhos · perfil · chat
-├── (restaurant)/          # painel de restaurante (app separada — ver nota abaixo)
+├── (delivery)/            # entregador: dashboard · detalhe · histórico · ganhos · perfil (documentos) · chat
+├── conta.tsx              # conta e segurança: alterar senha, links legais, eliminar conta
 └── *.tsx                  # modais e ecrãs partilhados: carrinho, checkout, chat, chamada…
 
 src/
@@ -106,9 +107,7 @@ docs/                      # arquitectura, layout e notas de iOS/VoIP
 | --- | --- | --- |
 | `client` | `cliente` | `/(tabs)` |
 | `delivery` | `entregador` | `/(delivery)` |
-| — | `restaurante` | rejeitado em `roleFromUser` ("aplicação separada") |
-
-`app/(restaurant)/` mantém-se no repositório como referência do painel de restaurante, mas está **inalcançável** nesta app.
+| — | `restaurante` | rejeitado em `roleFromUser` (o restaurante usa o painel web) |
 
 ---
 
@@ -119,7 +118,12 @@ docs/                      # arquitectura, layout e notas de iOS/VoIP
 - `src/services/session.ts` valida a sessão (`validateSession`) e deriva o role (`roleFromUser`).
 - `src/services/api.ts` injecta `Authorization: Bearer` em todas as chamadas excepto `isPublicAuthUrl` (`/auth/login|register|refresh`); refresca o token em *single-flight* via `POST /auth/refresh { refreshToken }`.
 - `onSessionChange` limpa Redux + RTK Query + Socket.IO em logout ou troca de conta.
-- O registo público cria apenas contas `cliente`.
+- Registo público de `cliente` (activo de imediato) e de `entregador` (`pending_approval`).
+- **Entregador:** depois do registo envia BI, carta de condução e livrete da motorizada
+  (Perfil → Documentos). Enquanto não for aprovado pelo admin, o dashboard mostra o aviso
+  e a API responde `403 ACCOUNT_NOT_ACTIVE` nas entregas.
+- **Senha:** "Esqueci-me da senha" envia um código de 6 dígitos por email; em Conta e
+  segurança altera-se a senha (as outras sessões terminam) e elimina-se a conta.
 
 ---
 
@@ -199,11 +203,11 @@ As regras de `react-hooks` do React Compiler estão em `warn` (código legado); 
 
 | Ficheiro | Conteúdo |
 | --- | --- |
-| [`situation.md`](situation.md) | Contexto funcional do frontend e contrato com o backend |
-| [`docs/ARQUITETURA_MULTI_TENANT.md`](docs/ARQUITETURA_MULTI_TENANT.md) | Modelo multi-tenant, RLS e isolamento PostgreSQL |
+| [`docs/ARQUITETURA_MULTI_TENANT.md`](docs/ARQUITETURA_MULTI_TENANT.md) | Proposta (não implementada) de multi-tenant com RLS |
 | [`docs/LAYOUT_SISTEMA.md`](docs/LAYOUT_SISTEMA.md) | Tokens de layout, navegação e densidade por perfil |
 | [`docs/IOS_LIVEKIT_VOIP.md`](docs/IOS_LIVEKIT_VOIP.md) | Pontos de atenção iOS/LiveKit/VoIP e estado de cada um |
-| [`backlog.md`](backlog.md) | Backlog do produto |
+| [`docs/arquivo/`](docs/arquivo) | Documentos antigos (backlog de Maio, situation de Setembro) — só histórico |
+| [`../PLANO-DE-TRABALHO.md`](../PLANO-DE-TRABALHO.md) | Plano de trabalho até ao lançamento (fonte de verdade do que falta) |
 
 ---
 

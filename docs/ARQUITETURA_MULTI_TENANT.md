@@ -1,3 +1,5 @@
+> **Proposta, não implementada.** O schema actual não tem `tenant_id`, `memberships` nem RLS; cada restaurante é um registo com `ownerId`. Manter como referência para quando houver grupos de restaurantes.
+
 # Arquitectura Multi-tenant — PedeJá (PostgreSQL)
 
 > Este documento define o contratos que o backend deve cumprir para que o mobile já corrigido funcione com isolamento real entre empresas. O mobile não pode garantir multi-tenancy sozinho; ele respeita o que o servidor autoriza.
