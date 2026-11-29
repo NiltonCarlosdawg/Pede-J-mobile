@@ -25,6 +25,8 @@ export default function DeliveryDashboard() {
   const { colors } = useTheme();
 
   const {
+    data: availableData,
+    error: availableError,
     isFetching: isFetchingAvailable,
     isError: isErrorAvailable,
     refetch: refetchAvailable,
@@ -46,9 +48,24 @@ export default function DeliveryDashboard() {
     return Array.isArray(historyData) ? historyData : (historyData.data ?? []);
   }, [historyData]);
 
+  const availableDeliveries = useMemo<Order[]>(() => {
+    if (!availableData) return [];
+    return Array.isArray(availableData) ? availableData : (availableData.data ?? []);
+  }, [availableData]);
+
+  // Conta por aprovar/rejeitada: a API responde 403 ACCOUNT_NOT_ACTIVE.
+  const notActiveMessage =
+    (availableError as { data?: { code?: string; message?: string } } | undefined)?.data?.code ===
+    'ACCOUNT_NOT_ACTIVE'
+      ? ((availableError as { data?: { message?: string } }).data?.message ??
+        'A sua conta aguarda aprovação.')
+      : null;
+
   const loading = isFetchingAvailable || isFetchingEarnings || isFetchingHistory;
   const error =
-    isErrorAvailable || isErrorEarnings ? 'Erro ao carregar dados. Puxe para atualizar.' : null;
+    !notActiveMessage && (isErrorAvailable || isErrorEarnings)
+      ? 'Erro ao carregar dados. Puxe para atualizar.'
+      : null;
 
   const fetchData = useCallback(() => {
     void refetchAvailable();
@@ -459,7 +476,22 @@ export default function DeliveryDashboard() {
             </TouchableOpacity>
           </View>
 
-          {error ? (
+          {notActiveMessage ? (
+            <View style={styles.errorContainer}>
+              <MaterialCommunityIcons
+                name="file-document-alert-outline"
+                size={32}
+                color={colors.warning}
+              />
+              <Text style={styles.emptyText}>{notActiveMessage}</Text>
+              <TouchableOpacity
+                style={styles.retryButton}
+                onPress={() => router.push('/(delivery)/perfil')}
+              >
+                <Text style={styles.retryText}>Ver documentos</Text>
+              </TouchableOpacity>
+            </View>
+          ) : error ? (
             <View style={styles.errorContainer}>
               <MaterialCommunityIcons name="alert-circle-outline" size={32} color={colors.error} />
               <Text style={styles.errorText}>{error}</Text>
@@ -467,13 +499,13 @@ export default function DeliveryDashboard() {
                 <Text style={styles.retryText}>Tentar novamente</Text>
               </TouchableOpacity>
             </View>
-          ) : recentDeliveries.length === 0 ? (
+          ) : availableDeliveries.length === 0 ? (
             <View style={styles.emptyContainer}>
               <MaterialCommunityIcons name="motorbike" size={32} color={colors.neutral[300]} />
               <Text style={styles.emptyText}>Nenhuma entrega disponível no momento.</Text>
             </View>
           ) : (
-            recentDeliveries.map((job) => (
+            availableDeliveries.map((job) => (
               <TouchableOpacity
                 key={job.id}
                 style={styles.jobCard}

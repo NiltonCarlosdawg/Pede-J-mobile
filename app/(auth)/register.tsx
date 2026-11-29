@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Animated,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -19,12 +20,16 @@ import { Button } from '../../src/components/ui/Button';
 import { useRegisterMutation } from '../../src/hooks/useApi';
 import { useTheme } from '../../src/hooks/useTheme';
 import { saveSession, roleFromUser } from '../../src/services/session';
+import { LEGAL_URLS } from '../../src/services/config';
 import { useAppDispatch } from '../../src/store';
 import { setSession } from '../../src/store/authSlice';
 import { spacing } from '../../src/theme';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { perfil } = useLocalSearchParams<{ perfil?: string }>();
+  // Registo público: cliente ou entregador. Restaurantes registam-se no painel web.
+  const isDriver = perfil === 'entregador';
   const { colors } = useTheme();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -216,14 +221,15 @@ export default function RegisterScreen() {
         email: email.trim().toLowerCase(),
         telefone: phone.trim(),
         password,
-        role: 'cliente',
+        role: isDriver ? 'entregador' : 'cliente',
       }).unwrap();
 
       const { token, refreshToken, user } = registerData;
       const role = roleFromUser(user);
       await saveSession({ token, refreshToken, user, role });
       dispatch(setSession({ token, user, role }));
-      router.replace('/(tabs)');
+      // Entregador nasce pending_approval: vai directo enviar os documentos.
+      router.replace(role === 'delivery' ? '/(delivery)/perfil' : '/(tabs)');
       return;
     } catch (err: any) {
       // Erro normalizado pelo RTK Query: { status, data: { message, ... } }
@@ -260,7 +266,11 @@ export default function RegisterScreen() {
               style={styles.logo}
               resizeMode="contain"
             />
-            <Text style={styles.tagline}>Crie sua conta e comece agora</Text>
+            <Text style={styles.tagline}>
+              {isDriver
+                ? 'Registe-se como entregador. Depois envie os documentos para aprovação.'
+                : 'Crie a sua conta e comece agora'}
+            </Text>
           </View>
 
           <Animated.View style={[styles.formCard, { transform: [{ translateX: shakeAnim }] }]}>
@@ -393,9 +403,15 @@ export default function RegisterScreen() {
 
           <View style={styles.termsSection}>
             <Text style={styles.termsText}>
-              Ao criar uma conta, você concorda com nossos{' '}
-              <Text style={styles.termsLink}>Termos de Serviço</Text> e{' '}
-              <Text style={styles.termsLink}>Política de Privacidade</Text>.
+              Ao criar uma conta, concorda com os{' '}
+              <Text style={styles.termsLink} onPress={() => void Linking.openURL(LEGAL_URLS.terms)}>
+                Termos de Uso
+              </Text>{' '}
+              e a{' '}
+              <Text style={styles.termsLink} onPress={() => void Linking.openURL(LEGAL_URLS.privacy)}>
+                Política de Privacidade
+              </Text>
+              .
             </Text>
           </View>
         </ScrollView>

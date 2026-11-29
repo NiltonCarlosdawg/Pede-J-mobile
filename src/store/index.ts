@@ -30,7 +30,6 @@ import {
 } from './paymentMethodsSlice';
 import { promotionsReducer } from './promotionsSlice';
 import { ratingsReducer } from './ratingsSlice';
-import { restaurantOrdersReducer } from './restaurantOrdersSlice';
 
 const paymentPersistListener = createListenerMiddleware();
 
@@ -61,7 +60,6 @@ const appReducer = combineReducers({
   ratings: ratingsReducer,
   promotions: promotionsReducer,
   paymentMethods: paymentMethodsReducer,
-  restaurantOrders: restaurantOrdersReducer,
   [apiSlice.reducerPath]: apiSlice.reducer,
 });
 

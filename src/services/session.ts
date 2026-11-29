@@ -4,9 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '../types';
 
 // Sessão persistida no SecureStore. Todos os tokens vêm da API (não há contas locais).
-// 'restaurant' mantém-se apenas como tipo das rotas guardadas de app/(restaurant);
-// roleFromUser rejeita esse perfil, porque o painel do restaurante é uma app separada.
-export type SessionRole = 'client' | 'delivery' | 'restaurant';
+// Contas restaurante usam o painel web; roleFromUser rejeita-as.
+export type SessionRole = 'client' | 'delivery';
 export type Session = { token: string; refreshToken?: string; user: User; role: SessionRole };
 const SESSION_KEY = 'pedeja.session.v2';
 const listeners = new Set<(session: Session | null) => void>();

@@ -142,11 +142,10 @@ export default function ProfileSelectScreen() {
 
   function handleContinue() {
     if (selectedRole) {
-      if (selectedRole === 'client') {
-        router.push('/(auth)/register');
-      } else {
-        router.push('/(auth)/login');
-      }
+      router.push({
+        pathname: '/(auth)/register',
+        params: { perfil: selectedRole === 'delivery' ? 'entregador' : 'cliente' },
+      });
     }
   }
 

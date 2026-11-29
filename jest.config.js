@@ -55,12 +55,6 @@ module.exports = {
       functions: 100,
       lines: 95,
     },
-    './src/store/restaurantOrdersSlice.ts': {
-      statements: 100,
-      branches: 95,
-      functions: 100,
-      lines: 100,
-    },
     './src/services/favorites.ts': {
       statements: 90,
       branches: 90,

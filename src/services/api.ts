@@ -263,54 +263,43 @@ export const deliveryApi = {
   getEarnings: (params?: { periodo?: string }) => api.get('/deliveries/earnings', { params }),
   toggleLocationSharing: (activo: boolean) =>
     api.patch('/entregadores/me/location-sharing', { activo }),
+  getDocuments: () => api.get<DriverDocumentsResponse>('/entregadores/me/documents'),
+  uploadDocument: (type: string, file: { uri: string; name: string; mimeType?: string }) => {
+    const form = new FormData();
+    form.append('type', type);
+    // React Native: o ficheiro vai como { uri, name, type } e o fetch nativo lê-o do disco.
+    form.append('file', {
+      uri: file.uri,
+      name: file.name,
+      type: file.mimeType ?? 'application/octet-stream',
+    } as unknown as Blob);
+    return api.post<DriverDocument>('/entregadores/me/documents', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+  },
+  removeDocument: (id: string) => api.delete(`/entregadores/me/documents/${id}`),
 };
 
-export const restaurantManageApi = {
-  getOrders: (params?: { status?: string; cursor?: string; limit?: number }) =>
-    api.get('/restaurant/orders', { params }),
-  getOrderById: (id: string) => api.get(`/restaurant/orders/${id}`),
-  updateOrderStatus: (orderId: string, status: string) =>
-    api.patch(`/restaurant/orders/${orderId}/status`, { status }),
-  getProducts: (params?: { cursor?: string; limit?: number }) =>
-    api.get('/restaurant/products', { params }),
-  createProduct: (data: {
-    name: string;
-    description: string;
-    price: number;
-    image?: string;
-    category: string;
-    isAvailable?: boolean;
-    isFeatured?: boolean;
-  }) => api.post('/restaurant/products', data),
-  updateProduct: (
-    id: string,
-    data: {
-      name?: string;
-      description?: string;
-      price?: number;
-      image?: string;
-      category?: string;
-      isAvailable?: boolean;
-      isFeatured?: boolean;
-    },
-  ) => api.patch(`/restaurant/products/${id}`, data),
-  deleteProduct: (id: string) => api.delete(`/restaurant/products/${id}`),
-  getCategories: () => api.get('/restaurant/categories'),
-  createCategory: (data: { name: string }) => api.post('/restaurant/categories', data),
-  deleteCategory: (id: string) => api.delete(`/restaurant/categories/${id}`),
-  getStats: (params?: { periodo?: string }) => api.get('/restaurant/stats', { params }),
-  updateProfile: (data: {
-    name?: string;
-    description?: string;
-    phone?: string;
-    image?: string;
-    logo?: string;
-    deliveryFee?: number;
-    deliveryTime?: string;
-  }) => api.patch('/restaurant/profile', data),
-  updateOpeningHours: (hours: { diaSemana: number; abre: string; fecha: string }[]) =>
-    api.patch('/restaurant/opening-hours', { hours }),
-  toggleOpen: (isOpen: boolean) => api.patch('/restaurant/toggle-open', { isOpen }),
-};
+export type DriverDocumentStatus = 'pending' | 'approved' | 'rejected';
+export interface DriverDocument {
+  id: string;
+  type: string;
+  label: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  status: DriverDocumentStatus;
+  rejectReason: string | null;
+  createdAt: string;
+}
+export interface DriverDocumentsResponse {
+  accountStatus: 'active' | 'pending_approval' | 'rejected' | 'suspended';
+  rejectReason: string | null;
+  required: string[];
+  missing: string[];
+  types: { type: string; label: string; required: boolean }[];
+  data: DriverDocument[];
+}
 
 export default api;

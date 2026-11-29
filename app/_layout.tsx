@@ -257,7 +257,6 @@ function RootLayoutNavContent() {
     }
     if (isAuthPath) {
       if (role === 'delivery') router.replace('/(delivery)' as never);
-      else if (role === 'restaurant') router.replace('/(restaurant)' as never);
       else router.replace('/(tabs)' as never);
       return;
     }
@@ -266,7 +265,6 @@ function RootLayoutNavContent() {
     // mantém o URL "/" mas garante o grupo certo para a role.
     if (pathname === '/') {
       if (role === 'delivery') router.replace('/(delivery)' as never);
-      else if (role === 'restaurant') router.replace('/(restaurant)' as never);
       else router.replace('/(tabs)' as never);
     }
   }, [isAuthenticated, role, isAuthPath, booted, router, pathname]);
@@ -351,7 +349,6 @@ function RootLayoutNavContent() {
         />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(delivery)" options={{ headerShown: false }} />
-        <Stack.Screen name="(restaurant)" options={{ headerShown: false }} />
       </Stack>
     </NavigationThemeProvider>
   );

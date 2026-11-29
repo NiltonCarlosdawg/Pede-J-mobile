@@ -24,7 +24,6 @@ import type {
   RestaurantPage,
   User,
 } from '../types';
-import type { RestaurantStats } from '../store/restaurantOrdersSlice';
 
 type LoginCredentials = {
   identificador: string;
@@ -71,30 +70,6 @@ type AddAddressPayload = {
 type EarningsParams = {
   periodo?: string;
 };
-
-type ProductPayload = {
-  name: string;
-  description: string;
-  price: number;
-  image?: string;
-  category: string;
-  isAvailable?: boolean;
-  isFeatured?: boolean;
-};
-
-type UpdateProductPayload = Partial<ProductPayload>;
-
-type RestaurantProfilePayload = {
-  name?: string;
-  description?: string;
-  phone?: string;
-  image?: string;
-  logo?: string;
-  deliveryFee?: number;
-  deliveryTime?: string;
-};
-
-type OpeningHoursPayload = { diaSemana: number; abre: string; fecha: string }[];
 
 type DeliveryHistoryParams = {
   desde?: string;
@@ -183,7 +158,6 @@ export const apiSlice = createApi({
   tagTypes: [
     'Auth',
     'Restaurant',
-    'RestaurantOrder',
     'Menu',
     'Order',
     'Address',
@@ -259,11 +233,6 @@ export const apiSlice = createApi({
     getRestaurantById: builder.query<Restaurant, string>({
       query: (id) => `/restaurants/${id}`,
       providesTags: (_result, _error, id) => [{ type: 'Restaurant', id }],
-    }),
-    getMyRestaurant: builder.query<Restaurant, void>({
-      // Perfil do restaurante autenticado (gestão).
-      query: () => '/restaurants/me',
-      providesTags: [{ type: 'Restaurant', id: 'ME' }],
     }),
     getRestaurantProducts: builder.query<ProductPage, string>({
       query: (restaurantId) => `/restaurants/${restaurantId}/products`,
@@ -523,124 +492,6 @@ export const apiSlice = createApi({
         body: { activo },
       }),
     }),
-
-    // ------------------------------------------------------ Restaurant (gestão)
-    getRestaurantOrders: builder.query<
-      OrderPage | Order[],
-      { status?: string; cursor?: string; limit?: number } | void
-    >({
-      query: (params) => ({
-        url: '/restaurant/orders',
-        params: params || undefined,
-      }),
-      providesTags: (result) => {
-        const list = Array.isArray((result as OrderPage | undefined)?.data)
-          ? (result as OrderPage).data
-          : Array.isArray(result as Order[])
-            ? (result as Order[])
-            : [];
-        return list.length
-          ? [
-              ...list.map(({ id }) => ({ type: 'RestaurantOrder' as const, id })),
-              { type: 'RestaurantOrder' as const, id: 'LIST' },
-            ]
-          : [{ type: 'RestaurantOrder' as const, id: 'LIST' }];
-      },
-    }),
-    updateRestaurantOrderStatus: builder.mutation<Order, { orderId: string; status: string }>({
-      query: ({ orderId, status }) => ({
-        url: `/restaurant/orders/${orderId}/status`,
-        method: 'PATCH',
-        body: { status },
-      }),
-      invalidatesTags: (_result, _error, { orderId }) => [
-        { type: 'RestaurantOrder', id: 'LIST' },
-        { type: 'RestaurantOrder', id: orderId },
-        { type: 'Order', id: orderId },
-      ],
-    }),
-    getRestaurantStats: builder.query<RestaurantStats, { periodo?: string } | void>({
-      query: (params) => ({
-        url: '/restaurant/stats',
-        params: params || undefined,
-      }),
-      providesTags: [{ type: 'RestaurantOrder', id: 'STATS' }],
-    }),
-    getManageProducts: builder.query<
-      ProductPage | Product[],
-      { cursor?: string; limit?: number } | void
-    >({
-      query: (params) => ({
-        url: '/restaurant/products',
-        params: params || undefined,
-      }),
-      providesTags: (result) => {
-        const list = Array.isArray((result as ProductPage | undefined)?.data)
-          ? (result as ProductPage).data
-          : Array.isArray(result as Product[])
-            ? (result as Product[])
-            : [];
-        return list.length
-          ? [
-              ...list.map(({ id }) => ({ type: 'Menu' as const, id })),
-              { type: 'Menu' as const, id: 'LIST' },
-            ]
-          : [{ type: 'Menu' as const, id: 'LIST' }];
-      },
-    }),
-    createProduct: builder.mutation<Product, ProductPayload>({
-      query: (body) => ({
-        url: '/restaurant/products',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: [
-        { type: 'Menu', id: 'LIST' },
-        { type: 'RestaurantOrder', id: 'STATS' },
-      ],
-    }),
-    updateProduct: builder.mutation<Product, { productId: string; payload: UpdateProductPayload }>({
-      query: ({ productId, payload }) => ({
-        url: `/restaurant/products/${productId}`,
-        method: 'PATCH',
-        body: payload,
-      }),
-      invalidatesTags: (_result, _error, { productId }) => [
-        { type: 'Menu', id: 'LIST' },
-        { type: 'Menu', id: productId },
-      ],
-    }),
-    deleteProduct: builder.mutation<void, string>({
-      query: (productId) => ({
-        url: `/restaurant/products/${productId}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: [{ type: 'Menu', id: 'LIST' }],
-    }),
-    updateRestaurantProfile: builder.mutation<void, RestaurantProfilePayload>({
-      query: (body) => ({
-        url: '/restaurant/profile',
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: [{ type: 'Restaurant', id: 'LIST' }],
-    }),
-    updateOpeningHours: builder.mutation<void, OpeningHoursPayload>({
-      query: (hours) => ({
-        url: '/restaurant/opening-hours',
-        method: 'PATCH',
-        body: { hours },
-      }),
-      invalidatesTags: [{ type: 'Restaurant', id: 'LIST' }],
-    }),
-    toggleOpen: builder.mutation<void, boolean>({
-      query: (isOpen) => ({
-        url: '/restaurant/toggle-open',
-        method: 'PATCH',
-        body: { isOpen },
-      }),
-      invalidatesTags: [{ type: 'Restaurant', id: 'LIST' }],
-    }),
   }),
 });
 
@@ -652,7 +503,6 @@ export const {
   useUpdateProfileMutation,
   useGetRestaurantsQuery,
   useGetRestaurantByIdQuery,
-  useLazyGetMyRestaurantQuery,
   useGetRestaurantProductsQuery,
   useGetRestaurantCategoriesQuery,
   useSearchAllQuery,
@@ -680,14 +530,4 @@ export const {
   useGetDeliveryZoneLookupQuery,
   useGetEarningsQuery,
   useToggleLocationSharingMutation,
-  useGetRestaurantOrdersQuery,
-  useUpdateRestaurantOrderStatusMutation,
-  useGetRestaurantStatsQuery,
-  useGetManageProductsQuery,
-  useCreateProductMutation,
-  useUpdateProductMutation,
-  useDeleteProductMutation,
-  useUpdateRestaurantProfileMutation,
-  useUpdateOpeningHoursMutation,
-  useToggleOpenMutation,
 } = apiSlice;
