@@ -193,7 +193,7 @@ O CI (`.github/workflows/ci.yml`, em cada push/PR para `main`) corre:
 npm ci → typecheck → lint → format:check → test:coverage --ci
 ```
 
-Os thresholds de cobertura vivem em `jest.config.js`: piso global (`statements`/`lines` 0.75) como rede de segurança, e limites estritos por módulo com testes (`cartSlice`, `cartSelectors`, `paymentMethodsSlice`, `restaurantOrdersSlice`, `favorites`) — qualquer regressão nesses ficheiros falha o build.
+Os thresholds de cobertura vivem em `jest.config.js`: piso global (`statements`/`lines` 0.75) como rede de segurança, e limites estritos por módulo com testes (`cartSlice`, `cartSelectors`, `paymentMethodsSlice`, `favorites`) — qualquer regressão nesses ficheiros falha o build.
 
 As regras de `react-hooks` do React Compiler estão em `warn` (código legado); promover a `error` à medida que forem corrigidas.
 
