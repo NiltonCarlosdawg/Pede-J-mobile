@@ -9,6 +9,7 @@ import { Header } from '../src/components/ui/Header';
 import { useAppDispatch, useAppSelector } from '../src/store';
 import { selectOrders } from '../src/store/ordersSlice';
 import { addRating } from '../src/store/ratingsSlice';
+import { apiErrorMessage, orderApi } from '../src/services/api';
 import { spacing } from '../src/theme';
 import { useTheme } from '../src/hooks/useTheme';
 
@@ -25,7 +26,7 @@ const QUICK_TAGS = [
 export default function RatingScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ orderId?: string; immediate?: string }>();
-  const orderId = params.orderId ?? 'order-001';
+  const orderId = params.orderId ?? '';
   const isImmediate = params.immediate === 'true';
   const { colors } = useTheme();
   const dispatch = useAppDispatch();
@@ -36,6 +37,8 @@ export default function RatingScreen() {
   const [comment, setComment] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const styles = useMemo(
     () =>
@@ -168,22 +171,40 @@ export default function RatingScreen() {
     );
   }
 
-  function handleSubmit() {
-    if (rating === 0) return;
-
+  // Marca localmente como avaliado (para esconder o botão "Avaliar").
+  function markRated() {
     dispatch(
       addRating({
         orderId,
-        restaurantId: 'rest-001',
-        userId: 'user-001',
+        restaurantId: (order as { restaurantId?: string } | undefined)?.restaurantId ?? '',
+        userId: '',
         userName: 'Você',
         rating,
         comment,
         tags: selectedTags,
       }),
     );
-
     setSubmitted(true);
+  }
+
+  async function handleSubmit() {
+    if (rating === 0 || !orderId) return;
+    setSending(true);
+    setError(null);
+    try {
+      await orderApi.rate(orderId, {
+        estrelas: rating,
+        comentario: comment.trim() || undefined,
+        tags: selectedTags,
+      });
+      markRated();
+    } catch (e) {
+      const code = (e as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      if (code === 'REVIEW_EXISTS') markRated();
+      else setError(apiErrorMessage(e, 'Não foi possível enviar a avaliação.'));
+    } finally {
+      setSending(false);
+    }
   }
 
   if (submitted) {
@@ -196,7 +217,7 @@ export default function RatingScreen() {
           </View>
           <Text style={styles.successTitle}>Obrigado!</Text>
           <Text style={styles.successText}>
-            Sua avaliação ajuda outros clientes e melhora nosso serviço.
+            A sua avaliação ajuda outros clientes e melhora o nosso serviço.
           </Text>
           <Button
             title={isImmediate ? 'Concluir' : 'Voltar aos pedidos'}
@@ -281,7 +302,13 @@ export default function RatingScreen() {
 
         {/* Submit */}
         <View style={styles.submitButton}>
-          <Button title="Enviar avaliação" onPress={handleSubmit} disabled={rating === 0} />
+          {error && <Text style={{ color: colors.error, marginBottom: spacing.sm }}>{error}</Text>}
+          <Button
+            title="Enviar avaliação"
+            onPress={() => void handleSubmit()}
+            disabled={rating === 0 || sending}
+            loading={sending}
+          />
         </View>
       </ScrollView>
     </SafeAreaView>

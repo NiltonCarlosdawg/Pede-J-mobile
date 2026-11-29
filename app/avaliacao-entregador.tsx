@@ -6,24 +6,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../src/components/ui/Button';
 import { Header } from '../src/components/ui/Header';
-import { useAppDispatch, useAppSelector } from '../src/store';
-import { selectOrders } from '../src/store/ordersSlice';
+import { useGetOrderByIdQuery } from '../src/hooks/useApi';
+import { useAppDispatch } from '../src/store';
 import { addDriverRating } from '../src/store/ratingsSlice';
+import { apiErrorMessage, orderApi } from '../src/services/api';
 import { spacing } from '../src/theme';
 import { useTheme } from '../src/hooks/useTheme';
 
-const RATING_LABELS = ['Péssimo', 'Ruim', 'Bom', 'Muito bom', 'Excelente'];
+const RATING_LABELS = ['Péssimo', 'Fraco', 'Bom', 'Muito bom', 'Excelente'];
 const QUICK_TAGS = ['Pontual', 'Simpático', 'Cuidadoso', 'Rápido', 'Bem vestido', 'Educado'];
 
 export default function DriverRatingScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ orderId?: string; immediate?: string }>();
-  const orderId = params.orderId ?? 'order-005';
+  const orderId = params.orderId ?? '';
   const isImmediate = params.immediate === 'true';
   const { colors } = useTheme();
+  const { data: order } = useGetOrderByIdQuery(orderId, { skip: !orderId }) as {
+    data?: { driver?: { name?: string; vehicle?: string } };
+  };
   const dispatch = useAppDispatch();
-  const orders = useAppSelector(selectOrders);
-  const order = orders.find((o: any) => o.id === orderId);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -185,22 +189,40 @@ export default function DriverRatingScreen() {
     );
   }
 
-  function handleSubmit() {
-    if (rating === 0) return;
-
+  // Marca localmente como avaliado (para esconder o botão "Avaliar entregador").
+  function markRated() {
     dispatch(
       addDriverRating({
         orderId,
-        driverId: order?.driver?.id ?? 'unknown',
-        userId: 'user-001',
+        driverId: '',
+        userId: '',
         userName: 'Você',
         rating,
         comment,
         tags: selectedTags,
       }),
     );
-
     setSubmitted(true);
+  }
+
+  async function handleSubmit() {
+    if (rating === 0 || !orderId) return;
+    setSending(true);
+    setError(null);
+    try {
+      await orderApi.rateDriver(orderId, {
+        estrelas: rating,
+        comentario: comment.trim() || undefined,
+        tags: selectedTags,
+      });
+      markRated();
+    } catch (e) {
+      const code = (e as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      if (code === 'REVIEW_EXISTS') markRated();
+      else setError(apiErrorMessage(e, 'Não foi possível enviar a avaliação.'));
+    } finally {
+      setSending(false);
+    }
   }
 
   function handleSuccessNext() {
@@ -221,7 +243,7 @@ export default function DriverRatingScreen() {
           </View>
           <Text style={styles.successTitle}>Obrigado!</Text>
           <Text style={styles.successText}>
-            Sua avaliação ajuda a manter a qualidade dos nossos entregadores.
+            A sua avaliação ajuda a manter a qualidade dos nossos entregadores.
           </Text>
           <Button
             title={isImmediate ? 'Avaliar pedido' : 'Voltar aos pedidos'}
@@ -308,7 +330,13 @@ export default function DriverRatingScreen() {
 
         {/* Submit */}
         <View style={styles.submitButton}>
-          <Button title="Enviar avaliação" onPress={handleSubmit} disabled={rating === 0} />
+          {error && <Text style={{ color: colors.error, marginBottom: spacing.sm }}>{error}</Text>}
+          <Button
+            title="Enviar avaliação"
+            onPress={() => void handleSubmit()}
+            disabled={rating === 0 || sending}
+            loading={sending}
+          />
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -167,6 +167,8 @@ export const orderApi = {
     api.patch(`/orders/${id}/cancel`, motivo ? { motivo } : {}),
   rate: (id: string, data: { estrelas: number; comentario?: string; tags?: string[] }) =>
     api.post(`/orders/${id}/rating`, data),
+  rateDriver: (id: string, data: { estrelas: number; comentario?: string; tags?: string[] }) =>
+    api.post(`/orders/${id}/driver-rating`, data),
   getRoute: (id: string) => api.get(`/orders/${id}/route`),
   getMessages: (id: string, params?: { cursor?: string; limit?: number }) =>
     api.get(`/orders/${id}/messages`, { params }),
