@@ -391,11 +391,7 @@ export default function RestaurantesScreen() {
           ListEmptyComponent={
             loading ? null : restaurantsError ? (
               <View style={styles.emptyState}>
-                <MaterialCommunityIcons
-                  name="cloud-alert"
-                  size={32}
-                  color={colors.neutral[500]}
-                />
+                <MaterialCommunityIcons name="cloud-alert" size={32} color={colors.neutral[500]} />
                 <Text style={styles.emptyTitle}>Não foi possível carregar</Text>
                 <Text style={styles.emptyText}>
                   Verifica a ligação à internet e tenta novamente.

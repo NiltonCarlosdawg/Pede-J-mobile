@@ -115,7 +115,10 @@ export default function AddressScreen() {
     } catch (err) {
       const message = (err as { data?: { message?: string | string[] } })?.data?.message;
       const detail = Array.isArray(message) ? message.join('\n') : message;
-      Alert.alert('Erro ao gravar', detail || 'Não foi possível guardar o endereço. Tenta novamente.');
+      Alert.alert(
+        'Erro ao gravar',
+        detail || 'Não foi possível guardar o endereço. Tenta novamente.',
+      );
     } finally {
       setSaving(false);
     }
@@ -371,9 +374,7 @@ export default function AddressScreen() {
                   marginBottom: spacing.md,
                 }}
               >
-                <Text style={{ ...typography.h3, color: colors.onSurface }}>
-                  Novo endereço
-                </Text>
+                <Text style={{ ...typography.h3, color: colors.onSurface }}>Novo endereço</Text>
                 <TouchableOpacity
                   onPress={() => setShowAdd(false)}
                   hitSlop={ROW_HIT_SLOP}

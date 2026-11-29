@@ -277,9 +277,7 @@ export default function HomeScreen() {
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
             <View style={styles.heroTextBlock}>
-              <Text style={styles.kicker}>
-                {firstName ? `Olá, ${firstName}` : 'Olá'}
-              </Text>
+              <Text style={styles.kicker}>{firstName ? `Olá, ${firstName}` : 'Olá'}</Text>
               <Text style={styles.heroTitle}>O que vamos pedir hoje?</Text>
               <Text style={styles.heroSubtitle}>Explorar restaurantes e fazer o seu pedido.</Text>
             </View>

@@ -64,22 +64,19 @@ export default function RestaurantScreen() {
   const { colors } = useTheme();
 
   /** Tabs reais: rolam o ecrã para a secção (antes eram só decorativas). */
-  const handleTab = useCallback(
-    (tab: 'menu' | 'avaliacoes' | 'info') => {
-      setActiveTab(tab);
-      if (tab === 'info') {
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-      } else if (tab === 'menu') {
-        flatListRef.current?.scrollToOffset({
-          offset: Math.max(tabsOffsetRef.current, 320),
-          animated: true,
-        });
-      } else {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }
-    },
-    [],
-  );
+  const handleTab = useCallback((tab: 'menu' | 'avaliacoes' | 'info') => {
+    setActiveTab(tab);
+    if (tab === 'info') {
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    } else if (tab === 'menu') {
+      flatListRef.current?.scrollToOffset({
+        offset: Math.max(tabsOffsetRef.current, 320),
+        animated: true,
+      });
+    } else {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }
+  }, []);
 
   const {
     data: restaurant,
@@ -500,8 +497,7 @@ export default function RestaurantScreen() {
                 name={
                   star <= Math.floor(restaurant.rating)
                     ? 'star'
-                    : star === Math.floor(restaurant.rating) + 1 &&
-                        restaurant.rating % 1 >= 0.25
+                    : star === Math.floor(restaurant.rating) + 1 && restaurant.rating % 1 >= 0.25
                       ? 'star-half-full'
                       : 'star-outline'
                 }
@@ -641,9 +637,7 @@ export default function RestaurantScreen() {
             accessibilityState={{ selected: activeTab === 'menu' }}
             aria-selected={activeTab === 'menu'}
           >
-            <Text
-              style={activeTab === 'menu' ? styles.activeTabText : styles.inactiveTabText}
-            >
+            <Text style={activeTab === 'menu' ? styles.activeTabText : styles.inactiveTabText}>
               Menu
             </Text>
           </TouchableOpacity>
@@ -655,9 +649,7 @@ export default function RestaurantScreen() {
             aria-selected={activeTab === 'avaliacoes'}
           >
             <Text
-              style={
-                activeTab === 'avaliacoes' ? styles.activeTabText : styles.inactiveTabText
-              }
+              style={activeTab === 'avaliacoes' ? styles.activeTabText : styles.inactiveTabText}
             >
               Avaliações
             </Text>

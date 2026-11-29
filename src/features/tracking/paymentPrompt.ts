@@ -16,10 +16,7 @@ const isLive = (p: PaymentResponse) => p.status === 'pending' || p.status === 'p
  * entrega). Sem dados inventados: cada ramo tem origem numa tx real ou
  * na ausência dela.
  */
-export function paymentPromptFor(
-  orderStatus: string,
-  payments: PaymentResponse[],
-): PaymentPrompt {
+export function paymentPromptFor(orderStatus: string, payments: PaymentResponse[]): PaymentPrompt {
   const byPurpose = (purpose: 'products' | 'delivery' | null) =>
     payments.filter((p) => (p.purpose ?? null) === purpose);
 

@@ -337,7 +337,6 @@ export interface Earnings {
   }[];
 }
 
-
 export interface DeliveryZone {
   id: string;
   name: string;

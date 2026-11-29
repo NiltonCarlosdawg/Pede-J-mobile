@@ -13,7 +13,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Header } from '../../src/components/ui/Header';
 import { useAppDispatch, useAppSelector } from '../../src/store';
-import { selectOrders, loadOrders, remoteToSnapshot, type Order } from '../../src/store/ordersSlice';
+import {
+  selectOrders,
+  loadOrders,
+  remoteToSnapshot,
+  type Order,
+} from '../../src/store/ordersSlice';
 import { selectRatingByOrder, selectDriverRatingByOrder } from '../../src/store/ratingsSlice';
 import { useGetOrdersQuery } from '../../src/hooks/useApi';
 import { spacing, formatPrice, typography } from '../../src/theme';

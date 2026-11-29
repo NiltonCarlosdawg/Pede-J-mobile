@@ -27,11 +27,15 @@ export function stepTimes(timeline?: { status: string; timestamp: string }[]) {
   };
   for (const t of timeline ?? []) {
     const key =
-      t.status === 'confirmed' ? 'confirmed'
-      : t.status === 'preparing' || t.status === 'ready' ? 'preparing'
-      : t.status === 'delivering' ? 'delivering'
-      : t.status === 'delivered' ? 'delivered'
-      : null;
+      t.status === 'confirmed'
+        ? 'confirmed'
+        : t.status === 'preparing' || t.status === 'ready'
+          ? 'preparing'
+          : t.status === 'delivering'
+            ? 'delivering'
+            : t.status === 'delivered'
+              ? 'delivered'
+              : null;
     if (key && !times[key]) times[key] = t.timestamp;
   }
   return times;

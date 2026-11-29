@@ -110,7 +110,13 @@ export async function clearStoredSession(): Promise<void> {
     .catch(() => undefined)
     .then(async () => {
       if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(SESSION_KEY);
-      await AsyncStorage.multiRemove([SESSION_KEY, 'authToken', 'user', 'sessionRole', 'activeVoipCall']);
+      await AsyncStorage.multiRemove([
+        SESSION_KEY,
+        'authToken',
+        'user',
+        'sessionRole',
+        'activeVoipCall',
+      ]);
     });
   persistence = clear;
   await clear;

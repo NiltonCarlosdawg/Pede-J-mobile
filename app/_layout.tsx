@@ -170,10 +170,7 @@ function RootLayoutNav() {
           Não foi possível verificar a sessão. Verifica a ligação e tenta de novo.
         </Text>
         <View style={{ gap: 12, alignSelf: 'stretch' }}>
-          <UiButton
-            title="Tentar novamente"
-            onPress={() => setAttempt((value) => value + 1)}
-          />
+          <UiButton title="Tentar novamente" onPress={() => setAttempt((value) => value + 1)} />
           <Text
             style={{
               textAlign: 'center',
@@ -325,10 +322,7 @@ function RootLayoutNavContent() {
           name="avaliacao-entregador"
           options={{ headerShown: false, presentation: 'modal' }}
         />
-        <Stack.Screen
-          name="payment-flow"
-          options={{ headerShown: false, presentation: 'modal' }}
-        />
+        <Stack.Screen name="payment-flow" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen
           name="order-success"
           options={{ headerShown: false, presentation: 'modal' }}

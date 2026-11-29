@@ -61,11 +61,9 @@ export default function TrackingScreen() {
   });
   const serverOrder = (serverDetail as unknown as { order?: any } | undefined)?.order;
   const serverRestaurant = serverOrder?.restaurant as
-    | { name?: string; image?: string | null }
-    | undefined;
+    { name?: string; image?: string | null } | undefined;
   const serverTimeline = serverOrder?.timeline as
-    | { status: string; timestamp: string }[]
-    | undefined;
+    { status: string; timestamp: string }[] | undefined;
 
   const styles = useMemo(
     () =>

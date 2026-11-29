@@ -246,9 +246,7 @@ export default function EarningsScreen() {
           <>
             <View style={styles.totalCard}>
               <Text style={styles.totalLabel}>Total em {activePeriod.toLowerCase()}</Text>
-              <Text style={styles.totalValue}>
-                {formatPrice(earnings.totalGanho || 0)}
-              </Text>
+              <Text style={styles.totalValue}>{formatPrice(earnings.totalGanho || 0)}</Text>
               <View style={styles.totalRow}>
                 <View style={styles.totalItem}>
                   <Text style={styles.totalItemValue}>{earnings.totalEntregas || 0}</Text>
@@ -308,9 +306,7 @@ export default function EarningsScreen() {
                     color={themeColors.primary[500]}
                   />
                 </View>
-                <Text style={styles.statValue}>
-                  {formatPrice(earnings.mediaPorEntrega || 0)}
-                </Text>
+                <Text style={styles.statValue}>{formatPrice(earnings.mediaPorEntrega || 0)}</Text>
                 <Text style={styles.statLabel}>Por entrega</Text>
               </View>
               <View style={styles.statCard}>

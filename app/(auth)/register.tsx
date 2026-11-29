@@ -408,7 +408,10 @@ export default function RegisterScreen() {
                 Termos de Uso
               </Text>{' '}
               e a{' '}
-              <Text style={styles.termsLink} onPress={() => void Linking.openURL(LEGAL_URLS.privacy)}>
+              <Text
+                style={styles.termsLink}
+                onPress={() => void Linking.openURL(LEGAL_URLS.privacy)}
+              >
                 Política de Privacidade
               </Text>
               .

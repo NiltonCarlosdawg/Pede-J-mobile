@@ -6,7 +6,12 @@ const tx = (over: Partial<PaymentResponse>): PaymentResponse => ({
   orderId: 'order',
   purpose: 'products',
   amount: 2000,
-  paymentMethod: { id: 'm', type: 'multicaixa_express', label: 'Multicaixa Express', isDefault: true },
+  paymentMethod: {
+    id: 'm',
+    type: 'multicaixa_express',
+    label: 'Multicaixa Express',
+    isDefault: true,
+  },
   status: 'processing',
   timestamp: new Date().toISOString(),
   ...over,

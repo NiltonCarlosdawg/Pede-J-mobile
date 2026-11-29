@@ -240,7 +240,11 @@ export default function OrderSuccessScreen() {
             {Boolean(eta) && (
               <>
                 <View style={styles.orderInfoRow}>
-                  <MaterialCommunityIcons name="clock-outline" size={20} color={colors.primary[500]} />
+                  <MaterialCommunityIcons
+                    name="clock-outline"
+                    size={20}
+                    color={colors.primary[500]}
+                  />
                   <View style={styles.orderInfoContent}>
                     <Text style={styles.orderInfoLabel}>Tempo estimado</Text>
                     <Text style={styles.orderInfoValue}>{eta}</Text>

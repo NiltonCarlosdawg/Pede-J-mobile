@@ -237,9 +237,7 @@ export default function CarrinhoScreen() {
                   {deliveryAddress.address}
                 </Text>
                 <Text style={styles.addressNeighborhood} numberOfLines={1}>
-                  {[deliveryAddress.neighborhood, deliveryAddress.city]
-                    .filter(Boolean)
-                    .join(', ')}
+                  {[deliveryAddress.neighborhood, deliveryAddress.city].filter(Boolean).join(', ')}
                 </Text>
               </>
             ) : (
@@ -254,9 +252,7 @@ export default function CarrinhoScreen() {
               deliveryAddress ? 'Trocar endereço de entrega' : 'Escolher endereço de entrega'
             }
           >
-            <Text style={styles.changeButtonText}>
-              {deliveryAddress ? 'Trocar' : 'Escolher'}
-            </Text>
+            <Text style={styles.changeButtonText}>{deliveryAddress ? 'Trocar' : 'Escolher'}</Text>
           </TouchableOpacity>
         </View>
 
@@ -347,23 +343,21 @@ export default function CarrinhoScreen() {
         {items.length > 0 && (
           <View style={styles.summaryCard}>
             <Text style={styles.summaryTitle}>Resumo do Pedido</Text>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Subtotal</Text>
-            <Text style={styles.summaryValue}>{formatPrice(subtotal)}</Text>
-          </View>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Taxa de Entrega</Text>
-            <Text
-              style={[styles.summaryValue, deliveryFee === 0 && styles.freeDelivery]}
-            >
-              {deliveryFee === 0 ? 'Grátis' : formatPrice(deliveryFee)}
-            </Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalValue}>{formatPrice(total)}</Text>
-          </View>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Subtotal</Text>
+              <Text style={styles.summaryValue}>{formatPrice(subtotal)}</Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Taxa de Entrega</Text>
+              <Text style={[styles.summaryValue, deliveryFee === 0 && styles.freeDelivery]}>
+                {deliveryFee === 0 ? 'Grátis' : formatPrice(deliveryFee)}
+              </Text>
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Total</Text>
+              <Text style={styles.totalValue}>{formatPrice(total)}</Text>
+            </View>
           </View>
         )}
       </ScrollView>

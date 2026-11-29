@@ -100,11 +100,7 @@ export function RestaurantCard({
   );
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={styles.card}
-      accessibilityLabel={`Abrir ${title}`}
-    >
+    <TouchableOpacity onPress={onPress} style={styles.card} accessibilityLabel={`Abrir ${title}`}>
       <View style={styles.imageContainer}>
         {image ? (
           <Image source={{ uri: image }} style={styles.image} />

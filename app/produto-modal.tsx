@@ -43,7 +43,10 @@ export default function ProductModal() {
 
   /** Carrinho de outro restaurante exige confirmação (LAYOUT_SISTEMA §3). */
   const needsSwapConfirm = Boolean(
-    cartItems.length > 0 && product.restaurantId && cartRestaurantId && cartRestaurantId !== product.restaurantId,
+    cartItems.length > 0 &&
+    product.restaurantId &&
+    cartRestaurantId &&
+    cartRestaurantId !== product.restaurantId,
   );
   const [swapAsk, setSwapAsk] = useState<null | 'pede-ja' | 'add'>(null);
 

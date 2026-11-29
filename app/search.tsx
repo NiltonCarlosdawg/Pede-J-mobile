@@ -309,7 +309,9 @@ export default function SearchScreen() {
           <Text style={styles.resultName}>{item.name}</Text>
           <View style={styles.resultMeta}>
             <Text style={styles.resultCategory}>{item.subtitle}</Text>
-            <Text style={styles.resultPrice}>{item.price != null ? formatPrice(item.price) : ''}</Text>
+            <Text style={styles.resultPrice}>
+              {item.price != null ? formatPrice(item.price) : ''}
+            </Text>
           </View>
         </View>
         <TouchableOpacity

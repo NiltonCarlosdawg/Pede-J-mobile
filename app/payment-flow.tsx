@@ -27,7 +27,11 @@ import { playPaymentSuccess } from '../src/utils/sounds';
 
 export default function PaymentFlowScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ orderId?: string; methodId?: string; paymentId?: string }>();
+  const params = useLocalSearchParams<{
+    orderId?: string;
+    methodId?: string;
+    paymentId?: string;
+  }>();
   const orderId = params.orderId ?? '';
   const paramPaymentId = params.paymentId ?? '';
   const { colors } = useTheme();
@@ -48,9 +52,9 @@ export default function PaymentFlowScreen() {
     storedPaymentMethods.find((m) => isPaymentMethodAvailable(m));
   const [initiatePayment] = useInitiatePaymentMutation();
 
-  const [step, setStep] = useState<'confirm' | 'phone' | 'processing' | 'awaiting' | 'success' | 'expired'>(
-    'confirm',
-  );
+  const [step, setStep] = useState<
+    'confirm' | 'phone' | 'processing' | 'awaiting' | 'success' | 'expired'
+  >('confirm');
   const [pin, setPin] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
@@ -708,7 +712,11 @@ export default function PaymentFlowScreen() {
     return (
       <View style={styles.successContainer}>
         <View style={styles.successIcon}>
-          <MaterialCommunityIcons name="clock-alert-outline" size={40} color={colors.primary[500]} />
+          <MaterialCommunityIcons
+            name="clock-alert-outline"
+            size={40}
+            color={colors.primary[500]}
+          />
         </View>
         <Text style={styles.successTitle}>Pedido expirado</Text>
         <Text style={styles.successText}>
@@ -921,9 +929,7 @@ export default function PaymentFlowScreen() {
           <View style={styles.orderInfo}>
             <Text style={styles.orderLabel}>Pedido</Text>
             <Text style={styles.orderValue}>Pedido não encontrado</Text>
-            <Text style={styles.description}>
-              Volte ao histórico de pedidos e tente novamente.
-            </Text>
+            <Text style={styles.description}>Volte ao histórico de pedidos e tente novamente.</Text>
           </View>
         </View>
       </SafeAreaView>

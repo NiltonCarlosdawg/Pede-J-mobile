@@ -41,7 +41,13 @@ import {
 import { clearCart } from '../src/store/cartSlice';
 import { addOrder, type Order as OrderSnapshot } from '../src/store/ordersSlice';
 import { selectPaymentMethods, isPaymentMethodAvailable } from '../src/store/paymentMethodsSlice';
-import { useGetAddressesQuery, useValidateCouponMutation, useGetRestaurantByIdQuery, useGetDeliveryZoneLookupQuery, useGetProfileQuery } from '../src/hooks/useApi';
+import {
+  useGetAddressesQuery,
+  useValidateCouponMutation,
+  useGetRestaurantByIdQuery,
+  useGetDeliveryZoneLookupQuery,
+  useGetProfileQuery,
+} from '../src/hooks/useApi';
 import { formatPrice, spacing, typography } from '../src/theme';
 import type { Address, PaymentMethod } from '../src/types';
 import * as Crypto from 'expo-crypto';
@@ -152,8 +158,7 @@ export default function CheckoutScreen() {
   useEffect(() => {
     if (!paymentMethods.length) return;
     const available = paymentMethods.filter((p) => isPaymentMethodAvailable(p));
-    const preferred =
-      available.find((p) => p.isDefault)?.id ?? available[0]?.id ?? '';
+    const preferred = available.find((p) => p.isDefault)?.id ?? available[0]?.id ?? '';
     // eslint-disable-next-line react-hooks/set-state-in-effect -- escolhe o pagamento preferido quando a lista da API carrega
     setSelectedPayment((prev) => {
       if (prev && available.some((p) => p.id === prev)) return prev;
@@ -401,10 +406,9 @@ export default function CheckoutScreen() {
     Number.isFinite(currentAddress.longitude)
       ? { lat: currentAddress.latitude, lng: currentAddress.longitude }
       : null;
-  const { data: zoneLookup } = useGetDeliveryZoneLookupQuery(
-    addressCoords ?? { lat: 0, lng: 0 },
-    { skip: !addressCoords },
-  );
+  const { data: zoneLookup } = useGetDeliveryZoneLookupQuery(addressCoords ?? { lat: 0, lng: 0 }, {
+    skip: !addressCoords,
+  });
   const deliveryZone = addressCoords ? (zoneLookup?.zone ?? null) : null;
   const restaurantFee =
     checkoutRestaurant && Number.isFinite(Number(checkoutRestaurant.deliveryFee))
@@ -548,7 +552,14 @@ export default function CheckoutScreen() {
   );
 
   const handleConfirmOrder = async () => {
-    if (!hasItems || !currentAddress || !currentPayment || submitMutation.isPending || deliveryFee == null) return;
+    if (
+      !hasItems ||
+      !currentAddress ||
+      !currentPayment ||
+      submitMutation.isPending ||
+      deliveryFee == null
+    )
+      return;
     setRetryCount(0);
     retryPayloadRef.current = null;
     const result = await doSubmitOrder(false);
@@ -572,7 +583,13 @@ export default function CheckoutScreen() {
   };
 
   const handleRetry = async () => {
-    if (!retryPayloadRef.current || !currentAddress || !currentPayment || submitMutation.isPending || deliveryFee == null)
+    if (
+      !retryPayloadRef.current ||
+      !currentAddress ||
+      !currentPayment ||
+      submitMutation.isPending ||
+      deliveryFee == null
+    )
       return;
     setRetryCount((prev) => prev + 1);
     const result = await doSubmitOrder(true);
@@ -771,15 +788,11 @@ export default function CheckoutScreen() {
                           <MaterialCommunityIcons
                             name={isSelected ? 'radiobox-marked' : 'radiobox-blank'}
                             size={22}
-                            color={
-                              isSelected ? colors.primary[500] : colors.neutral[300]
-                            }
+                            color={isSelected ? colors.primary[500] : colors.neutral[300]}
                           />
                           <View style={{ flex: 1 }}>
                             <Text style={styles.paymentLabel}>{method.label}</Text>
-                            <Text style={styles.paymentSubtitle}>
-                              {paymentSubtitle(method)}
-                            </Text>
+                            <Text style={styles.paymentSubtitle}>{paymentSubtitle(method)}</Text>
                           </View>
                         </Pressable>
                       );
@@ -865,12 +878,19 @@ export default function CheckoutScreen() {
               <View style={styles.summaryCard}>
                 {restaurantError && !restaurantLoading && cartRestaurantId ? (
                   <View style={{ marginBottom: spacing.sm }}>
-                    <Text style={{ ...typography.bodySm, color: colors.error, textAlign: 'center' }}>
+                    <Text
+                      style={{ ...typography.bodySm, color: colors.error, textAlign: 'center' }}
+                    >
                       Não foi possível carregar a taxa de entrega.
                     </Text>
                     <Text
                       onPress={() => refetchRestaurant()}
-                      style={{ ...typography.bodySm, color: colors.primary[500], textAlign: 'center', fontWeight: '700' }}
+                      style={{
+                        ...typography.bodySm,
+                        color: colors.primary[500],
+                        textAlign: 'center',
+                        fontWeight: '700',
+                      }}
                     >
                       Tentar de novo
                     </Text>

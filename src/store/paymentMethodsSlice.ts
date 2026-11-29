@@ -1,6 +1,11 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
-import type { PaymentMethod, PaymentMethodType, PaymentTransaction, MulticaixaExpressReference } from '../types';
+import type {
+  PaymentMethod,
+  PaymentMethodType,
+  PaymentTransaction,
+  MulticaixaExpressReference,
+} from '../types';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 
 export const PAYMENT_METHODS_STORAGE_KEY = 'pedeja_payment_methods_v2';

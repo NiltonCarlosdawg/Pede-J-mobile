@@ -41,8 +41,8 @@ export function PaymentPromptCard({ orderId }: { orderId: string }) {
   const dispatch = useAppDispatch();
   const localOrder = useAppSelector((s) => selectOrders(s).find((o) => o.id === orderId));
 
-  const serverStatus =
-    (detail as unknown as { order?: { status?: string } } | undefined)?.order?.status;
+  const serverStatus = (detail as unknown as { order?: { status?: string } } | undefined)?.order
+    ?.status;
 
   // Sincroniza o estado local com o servidor (fonte de verdade) para os
   // passos do acompanhamento não ficarem presos no estado do checkout.
@@ -100,7 +100,10 @@ export function PaymentPromptCard({ orderId }: { orderId: string }) {
   if (!prompt || prompt.kind === 'none') return null;
 
   const goPaymentFlow = (paymentId?: string) =>
-    router.push({ pathname: '/payment-flow', params: paymentId ? { orderId, paymentId } : { orderId } });
+    router.push({
+      pathname: '/payment-flow',
+      params: paymentId ? { orderId, paymentId } : { orderId },
+    });
 
   async function handleDeliveryRetry() {
     setRetrying(true);
@@ -130,8 +133,8 @@ export function PaymentPromptCard({ orderId }: { orderId: string }) {
           <Text style={styles.title}>A aguardar o restaurante</Text>
         </View>
         <Text style={styles.sub}>
-          O restaurante ainda não confirmou o pedido. O pagamento dos produtos é pedido a seguir,
-          no seu telemóvel.
+          O restaurante ainda não confirmou o pedido. O pagamento dos produtos é pedido a seguir, no
+          seu telemóvel.
         </Text>
       </View>
     );
@@ -164,7 +167,11 @@ export function PaymentPromptCard({ orderId }: { orderId: string }) {
     return (
       <View style={[styles.card, styles.highlight]}>
         <View style={styles.row}>
-          <MaterialCommunityIcons name="alert-circle-outline" size={22} color={colors.primary[500]} />
+          <MaterialCommunityIcons
+            name="alert-circle-outline"
+            size={22}
+            color={colors.primary[500]}
+          />
           <Text style={styles.title}>Pagamento por concluir</Text>
         </View>
         <Text style={styles.sub}>
