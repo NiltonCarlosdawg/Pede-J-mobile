@@ -189,6 +189,32 @@ describe('paymentMethodsSlice hidratação', () => {
     expect(state.methods[0].id).toBe('pm-paypay');
   });
 
+  it('migra a predefinição antiga (PayPay) para o método disponível (MCX)', async () => {
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
+      JSON.stringify([
+        { id: 'a', type: 'paypay', label: 'PayPay', isDefault: true },
+        { id: 'b', type: 'multicaixa_express', label: 'MCX', isDefault: false },
+      ]),
+    );
+    const store = makeStore();
+    await store.dispatch(hydratePaymentMethods());
+    const { methods } = store.getState().paymentMethods;
+    expect(methods.find((m) => m.id === 'b')?.isDefault).toBe(true);
+    expect(methods.find((m) => m.id === 'a')?.isDefault).toBe(false);
+  });
+
+  it('mantém a predefinição quando já é um método disponível', async () => {
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
+      JSON.stringify([
+        { id: 'a', type: 'paypay', label: 'PayPay', isDefault: false },
+        { id: 'b', type: 'multicaixa_express', label: 'MCX', isDefault: true },
+      ]),
+    );
+    const store = makeStore();
+    await store.dispatch(hydratePaymentMethods());
+    expect(store.getState().paymentMethods.methods.find((m) => m.id === 'b')?.isDefault).toBe(true);
+  });
+
   it('restaura métodos salvos e descarta tipos inválidos', async () => {
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
       JSON.stringify([
