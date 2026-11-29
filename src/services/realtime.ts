@@ -118,3 +118,36 @@ export async function publishDriverLocation(payload: {
   const current = await getRealtimeSocket();
   current.volatile.emit('location:update', { ...payload, timestamp: new Date().toISOString() });
 }
+
+export type ChatRealtimeMessage = {
+  id: string;
+  orderId?: string;
+  senderId: string;
+  senderRole: string;
+  texto: string;
+  tipo: string;
+  createdAt: string;
+};
+
+/**
+ * Subscreve as mensagens do chat de um pedido. Volta a subscrever depois de
+ * cada reconexão (o servidor esquece as rooms quando o socket cai).
+ */
+export async function subscribeOrderChat(
+  orderId: string,
+  onMessage: (message: ChatRealtimeMessage) => void,
+): Promise<() => void> {
+  const current = await getRealtimeSocket();
+  const subscribe = () => current.emit('chat:subscribe', { orderId });
+  const handler = (message: ChatRealtimeMessage) => {
+    if (!message || (message.orderId && message.orderId !== orderId)) return;
+    onMessage(message);
+  };
+  current.on('connect', subscribe);
+  current.on('chat:message', handler);
+  subscribe();
+  return () => {
+    current.off('connect', subscribe);
+    current.off('chat:message', handler);
+  };
+}

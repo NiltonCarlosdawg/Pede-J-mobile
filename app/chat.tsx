@@ -20,6 +20,7 @@ import {
   useMarkMessagesReadMutation,
   useSendMessageMutation,
 } from '../src/hooks/useApi';
+import { useChatRealtime } from '../src/hooks/useChatRealtime';
 import { useTheme } from '../src/hooks/useTheme';
 import type { ChatMessage } from '../src/types';
 
@@ -53,10 +54,17 @@ export default function ChatScreen() {
   const [showQuickMessages, setShowQuickMessages] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const { data, isLoading } = useGetMessagesQuery(
+  // Tempo real por WebSocket; o polling fica como rede de segurança (curto só
+  // enquanto não houver ligação).
+  const refetchRef = useRef<() => void>(() => undefined);
+  const { pollingInterval } = useChatRealtime(orderId || undefined, () => refetchRef.current());
+  const { data, isLoading, refetch } = useGetMessagesQuery(
     { orderId, limit: 100 },
-    { pollingInterval: 5000, skip: !orderId },
+    { pollingInterval, skip: !orderId },
   );
+  refetchRef.current = () => {
+    if (orderId) void refetch();
+  };
   const [sendMessage] = useSendMessageMutation();
   const [markMessagesRead] = useMarkMessagesReadMutation();
 
