@@ -1,6 +1,6 @@
 type Handler = (...args: any[]) => void;
 
-const mockSocket = {
+const mockSocket: any = {
   connected: false,
   auth: {} as any,
   handlers: new Map<string, Handler[]>(),
@@ -12,7 +12,7 @@ const mockSocket = {
   off: jest.fn((ev: string, fn: Handler) => {
     mockSocket.handlers.set(
       ev,
-      (mockSocket.handlers.get(ev) ?? []).filter((h) => h !== fn),
+      (mockSocket.handlers.get(ev) ?? []).filter((h: Handler) => h !== fn),
     );
     return mockSocket;
   }),
