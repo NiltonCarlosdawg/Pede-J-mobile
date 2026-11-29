@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../src/components/ui/Header';
 import { formatPrice, spacing } from '../../src/theme';
 import { useTheme } from '../../src/hooks/useTheme';
-import { useGetEarningsQuery } from '../../src/hooks/useApi';
+import { useGetDriverSettlementQuery, useGetEarningsQuery } from '../../src/hooks/useApi';
 
 type PeriodKey = 'Hoje' | 'Semana' | 'Mês' | 'Ano';
 const PERIODS: PeriodKey[] = ['Hoje', 'Semana', 'Mês', 'Ano'];
@@ -53,6 +53,8 @@ export default function EarningsScreen() {
   const totalHours = useMemo(() => {
     return earnings?.totalEntregas ? `${Math.round(earnings.totalEntregas * 0.5)}h` : '0h';
   }, [earnings]);
+
+  const { data: settlement } = useGetDriverSettlementQuery();
 
   const styles = useMemo(
     () =>
@@ -278,6 +280,26 @@ export default function EarningsScreen() {
                 </View>
               </View>
             </View>
+
+            {settlement && (
+              <View style={styles.payoutCard}>
+                <Text style={styles.payoutTitle}>A receber da PedeJá</Text>
+                <Text style={styles.totalValue}>{formatPrice(settlement.saldo)}</Text>
+                <Text style={styles.payoutDate}>
+                  Taxas pagas pelos clientes: {formatPrice(settlement.ganho)} · Já transferido:{' '}
+                  {formatPrice(settlement.pago)}
+                </Text>
+                {settlement.pagamentos.slice(0, 3).map((p) => (
+                  <View key={p.id} style={styles.payoutItem}>
+                    <Text style={styles.payoutDate}>
+                      {new Date(p.createdAt).toLocaleDateString('pt-AO')}
+                      {p.reference ? ` · ${p.reference}` : ''}
+                    </Text>
+                    <Text style={styles.payoutAmount}>{formatPrice(p.amount)}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
 
             {chartData.length > 0 && (
               <View style={styles.chartCard}>

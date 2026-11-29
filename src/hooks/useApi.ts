@@ -9,6 +9,7 @@ export {
   useGetDeliveryZoneLookupQuery,
   useGetDeliveryQuery,
   useGetEarningsQuery,
+  useGetDriverSettlementQuery,
   useGetMessagesQuery,
   useGetOrderByIdQuery,
   useGetOrderPaymentsQuery,

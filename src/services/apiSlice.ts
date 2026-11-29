@@ -152,6 +152,21 @@ const baseQueryWithAuth: BaseQueryFn<FetchArgs | string, unknown, NormalizedQuer
   }
 };
 
+/** Saldo que a PedeJá deve ao entregador (taxas pagas − transferências feitas). */
+export type DriverSettlement = {
+  ganho: number;
+  pago: number;
+  saldo: number;
+  pedidos: number;
+  pagamentos: {
+    id: string;
+    amount: number;
+    method: string;
+    reference: string | null;
+    createdAt: string;
+  }[];
+};
+
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithAuth,
@@ -485,6 +500,9 @@ export const apiSlice = createApi({
         params: params || undefined,
       }),
     }),
+    getDriverSettlement: builder.query<DriverSettlement, void>({
+      query: () => ({ url: '/entregadores/me/settlement' }),
+    }),
     toggleLocationSharing: builder.mutation<void, boolean>({
       query: (activo) => ({
         url: '/entregadores/me/location-sharing',
@@ -529,5 +547,6 @@ export const {
   useGetDeliveryHistoryQuery,
   useGetDeliveryZoneLookupQuery,
   useGetEarningsQuery,
+  useGetDriverSettlementQuery,
   useToggleLocationSharingMutation,
 } = apiSlice;
