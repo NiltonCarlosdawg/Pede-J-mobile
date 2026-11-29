@@ -26,6 +26,11 @@ jobs:
           node-version: 24
           cache: npm
 
+      # O package-lock.json é gerado com npm 11.6.2; versões mais novas resolvem
+      # as peers opcionais de outra forma e o `npm ci` recusa o lock.
+      - name: Pin npm
+        run: npm install -g npm@11.6.2
+
       - name: Install dependencies
         run: npm ci
 
